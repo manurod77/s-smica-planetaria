@@ -13,7 +13,7 @@ import { CAMERAS, type LiveCamera } from './data/cameras';
 import { CameraViewer, CamerasSection } from './components/Cameras';
 import { HazardCard } from './components/HazardCard';
 import { PointCard } from './components/PointCard';
-import { KIND_LABEL, MYSTERIES, VERDICT_LABEL, type MysteryKind } from './data/mysteries';
+import { KIND_COLOR, KIND_LABEL, MYSTERIES, VERDICT_LABEL, type MysteryKind } from './data/mysteries';
 import { fetchOutbreaks, NUCLEAR_LABEL, NUCLEAR_PLANTS, NUCLEAR_SOURCE, OUTBREAK_SOURCE, type Outbreak } from './lib/crisis';
 import { fetchHazards, type Hazard, type HazardType } from './lib/hazards';
 import { EnsoSection } from './components/Enso';
@@ -446,6 +446,11 @@ export function App() {
     return c;
   }, []);
   const openPoint = (key: string) => {
+    const [k, ...r] = key.split(':');
+    const id = r.join(':');
+    const at =
+      k === 'mystery' ? MYSTERIES.find((x) => x.id === id) : k === 'outbreak' ? outbreaksAll.find((x) => x.id === id) : NUCLEAR_PLANTS.find((x) => String(x.id) === id);
+    if (at) flyTo(at.lat, at.lon, fit(2.1));
     setCamId(null);
     setHazardId(null);
     setPointKey(key);
@@ -475,9 +480,12 @@ export function App() {
       return {
         title: m.name,
         sub: `${KIND_LABEL[m.kind]} · ${m.place}`,
-        lines: [VERDICT_LABEL[m.verdict], ...(m.when ? [`Periodo: ${m.when}`] : []), m.text],
+        lines: [...(m.when ? [`Periodo: ${m.when}`] : []), m.text],
+        badge: VERDICT_LABEL[m.verdict],
+        accent: KIND_COLOR[m.kind],
+        wiki: m.url.startsWith('https://en.wikipedia.org/wiki/') ? m.url.split('/wiki/')[1] : undefined,
         href: m.url,
-        hrefLabel: 'Fuente (Wikipedia)',
+        hrefLabel: 'Leer el artículo en Wikipedia',
         source: { name: 'Wikipedia', url: 'https://www.wikipedia.org' },
         note: m.approx ? 'Ubicación aproximada de una región o de un sitio no puntual.' : 'Lista curada a mano.',
       };

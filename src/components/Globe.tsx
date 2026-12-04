@@ -668,6 +668,44 @@ function Dots({ items, radius = 0.011, onPick }: { items: Dot[]; radius?: number
 }
 
 /** Región Niño 3.4 (5°N–5°S, 170°W–120°W) coloreada por la fase del índice en el instante mostrado. */
+/** Marca persistente del punto elegido: aro pulsante y halo, siempre visible mientras la ficha está abierta. */
+function PointRing({ lat, lon, color }: { lat: number; lon: number; color: string }) {
+  const a = useRef<Mesh>(null);
+  const b = useRef<Mesh>(null);
+  const pos = useMemo(() => latLonToVec3(lat, lon, 1.008), [lat, lon]);
+  const normal = useMemo(() => latLonToVec3(lat, lon, 1), [lat, lon]);
+  const quat = useMemo(() => new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), normal), [normal]);
+  useFrame(({ clock, camera }) => {
+    const zs = Math.max(0.4, zoomFactor(camera.position.length()));
+    const t = clock.elapsedTime;
+    const vis = normal.dot(camera.position) > 1;
+    if (a.current) {
+      const s = 0.045 * zs * (1 + 0.12 * Math.sin(t * 4));
+      a.current.scale.set(s, s, s);
+      a.current.visible = vis;
+    }
+    if (b.current) {
+      const k = (t % 1.6) / 1.6;
+      const s = 0.04 * zs * (1 + k * 2.2);
+      b.current.scale.set(s, s, s);
+      (b.current.material as MeshBasicMaterial).opacity = 0.7 * (1 - k);
+      b.current.visible = vis;
+    }
+  });
+  return (
+    <group>
+      <mesh ref={a} position={pos} quaternion={quat} renderOrder={11}>
+        <ringGeometry args={[0.8, 1, 40]} />
+        <meshBasicMaterial color="#ffffff" side={2} transparent opacity={1} toneMapped={false} depthTest={false} depthWrite={false} />
+      </mesh>
+      <mesh ref={b} position={pos} quaternion={quat} renderOrder={10}>
+        <ringGeometry args={[0.9, 1, 40]} />
+        <meshBasicMaterial color={color} side={2} transparent opacity={0.7} toneMapped={false} depthTest={false} depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
 function EnsoOverlay({ value, label, earth }: { value: number; label: string; earth: React.RefObject<Mesh | null> }) {
   const phase = phaseOfValue(value)!;
   const geo = useMemo(() => {
@@ -740,6 +778,15 @@ export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selec
     const on = { cryptid: layers.cryptid, oopart: layers.oopart, place: layers.place, energy: layers.energy, cult: layers.cult };
     return mysteries.filter((m) => on[m.kind]).map((m) => ({ key: `mystery:${m.id}`, lat: m.lat, lon: m.lon, color: KIND_COLOR[m.kind] }));
   }, [mysteries, layers.cryptid, layers.oopart, layers.place, layers.energy, layers.cult]);
+  const pointTarget = useMemo(() => {
+    if (!pointKey) return null;
+    if (pointKey.startsWith('outbreak:')) {
+      const o = outbreaks.find((x) => `outbreak:${x.id}` === pointKey);
+      return o ? { lat: o.lat, lon: o.lon, color: OUTBREAK_COLOR } : null;
+    }
+    const d = [...nuclearDots, ...mysteryDots].find((x) => x.key === pointKey);
+    return d ? { lat: d.lat, lon: d.lon, color: d.color } : null;
+  }, [pointKey, outbreaks, nuclearDots, mysteryDots]);
   return (
     <Canvas
       dpr={[1, 2]}
@@ -763,7 +810,8 @@ export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selec
       {hazards.length > 0 && <HazardPins items={hazards} activeId={hazardId} earth={earthRef} onPick={onHazard} />}
       {layers.outbreaks && outbreaks.length > 0 && <OutbreakPins items={outbreaks} activeKey={pointKey} earth={earthRef} onPick={onPoint} />}
       {layers.nuclear && <Dots items={nuclearDots} onPick={onPoint} />}
-      {mysteryDots.length > 0 && <Dots items={mysteryDots} radius={0.013} onPick={onPoint} />}
+      {mysteryDots.length > 0 && <Dots items={mysteryDots} radius={0.017} onPick={onPoint} />}
+      {pointTarget && <PointRing lat={pointTarget.lat} lon={pointTarget.lon} color={pointTarget.color} />}
       {layers.cameras && <CameraPins cams={cams} activeId={camId} earth={earthRef} onPick={onCamera} />}
       {layers.sst && <SeaTemp month={sstMonth} />}
       {layers.enso && enso !== null && <EnsoOverlay value={enso} label={indexLabel} earth={earthRef} />}
