@@ -12,6 +12,8 @@ import { SST_GRADIENT, SST_RANGE, SST_SOURCE, sstMonthFor } from './lib/sst';
 import { CAMERAS, type LiveCamera } from './data/cameras';
 import { CameraViewer, CamerasSection } from './components/Cameras';
 import { HazardCard } from './components/HazardCard';
+import { PointCard } from './components/PointCard';
+import { fetchOutbreaks, NUCLEAR_LABEL, NUCLEAR_PLANTS, NUCLEAR_SOURCE, OUTBREAK_SOURCE, type Outbreak } from './lib/crisis';
 import { fetchHazards, type Hazard, type HazardType } from './lib/hazards';
 import { EnsoSection } from './components/Enso';
 import { PHASE_COLOR, PHASE_LABEL, ensoValue, phaseAt, phaseOfValue, phaseSegments, type EnsoIndex, type PhaseFilter } from './lib/enso';
@@ -78,6 +80,9 @@ export function App() {
   const [hazardsAll, setHazardsAll] = useState<Hazard[]>([]);
   const [hazardStatus, setHazardStatus] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle');
   const [hazardId, setHazardId] = useState<string | null>(null);
+  const [outbreaksAll, setOutbreaksAll] = useState<Outbreak[]>([]);
+  const [outbreakStatus, setOutbreakStatus] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle');
+  const [pointKey, setPointKey] = useState<string | null>(null);
   const [ensoIndex, setEnsoIndex] = useState<EnsoIndex>('roni');
   const [ensoPhase, setEnsoPhase] = useState<PhaseFilter>('all');
   const [compareMode, setCompareMode] = useState<CompareMode>('off');
@@ -103,6 +108,8 @@ export function App() {
     enso: false,
     sst: true,
     cameras: true,
+    outbreaks: true,
+    nuclear: false,
     seismic: true,
     tc: true,
     fl: true,
@@ -415,6 +422,54 @@ export function App() {
       })
       .catch(() => setHazardStatus('error'));
   }, [anyHazard]);
+  const outbreakStarted = useRef(false);
+  useEffect(() => {
+    if (!layers.outbreaks || outbreakStarted.current) return;
+    outbreakStarted.current = true;
+    setOutbreakStatus('loading');
+    fetchOutbreaks()
+      .then((o) => {
+        setOutbreaksAll(o);
+        setOutbreakStatus('ok');
+      })
+      .catch(() => setOutbreakStatus('error'));
+  }, [layers.outbreaks]);
+  const openPoint = (key: string) => {
+    setCamId(null);
+    setHazardId(null);
+    setPointKey(key);
+    setLeftOpen(false);
+    if (isNarrow()) setRightOpen(false);
+  };
+  const pointCard = (() => {
+    if (!pointKey) return null;
+    const [kind, ...rest] = pointKey.split(':');
+    const id = rest.join(':');
+    if (kind === 'outbreak') {
+      const o = outbreaksAll.find((x) => x.id === id);
+      if (!o) return null;
+      return {
+        title: o.disease,
+        sub: o.country,
+        lines: [`Aviso del ${new Date(o.date).toISOString().slice(0, 10)}`, o.title],
+        href: o.url,
+        hrefLabel: 'Aviso en la OMS',
+        source: OUTBREAK_SOURCE,
+        note: 'Ubicación aproximada: centro del país nombrado en el aviso.',
+      };
+    }
+    const p = NUCLEAR_PLANTS.find((x) => String(x.id) === id);
+    if (!p) return null;
+    return {
+      title: p.name,
+      sub: `${NUCLEAR_LABEL[p.status]} · ${p.country}`,
+      lines: [[p.type, p.mwe ? `${p.mwe} MWe` : null].filter(Boolean).join(' · ') || 'Sin detalle de reactor'],
+      href: p.iaea ? `https://pris.iaea.org/PRIS/CountryStatistics/ReactorDetails.aspx?current=${p.iaea}` : NUCLEAR_SOURCE.url,
+      hrefLabel: p.iaea ? 'Ficha en IAEA PRIS' : 'Base de datos',
+      source: NUCLEAR_SOURCE,
+      note: 'Ubicación de la instalación; no indica nivel de riesgo.',
+    };
+  })();
   const hazardsShown = useMemo(() => {
     const on: Record<HazardType, boolean> = { TC: layers.tc, FL: layers.fl, DR: layers.dr, VO: layers.vo, WF: layers.wf };
     return hazardsAll.filter((h) => on[h.type]);
@@ -427,6 +482,7 @@ export function App() {
   const hazard = hazardsAll.find((h) => h.id === hazardId) ?? null;
   const openHazard = (id: string) => {
     setCamId(null);
+    setPointKey(null);
     setHazardId(id);
     setLeftOpen(false);
     if (isNarrow()) setRightOpen(false);
@@ -434,6 +490,7 @@ export function App() {
   const camera = CAMERAS.find((c) => c.id === camId) ?? null;
   const openCamera = (id: string) => {
     setHazardId(null);
+    setPointKey(null);
     setCamId(id);
     setLeftOpen(false);
     if (isNarrow()) setRightOpen(false);
@@ -459,6 +516,10 @@ export function App() {
           layers={layers}
           enso={ensoNow}
           sstMonth={sstNow.index}
+          outbreaks={outbreaksAll}
+          nuclear={NUCLEAR_PLANTS}
+          pointKey={pointKey}
+          onPoint={openPoint}
           hazards={hazardsShown}
           hazardId={hazardId}
           onHazard={openHazard}
@@ -513,6 +574,7 @@ export function App() {
         </button>
       )}
 
+      {pointCard && <PointCard {...pointCard} shift={leftOpen} onClose={() => setPointKey(null)} />}
       {hazard && <HazardCard shift={leftOpen} hz={hazard} onClose={() => setHazardId(null)} />}
       {camera && <CameraViewer shift={leftOpen} cam={camera} onClose={() => setCamId(null)} />}
 
@@ -571,6 +633,7 @@ export function App() {
         analysis={analysis}
         setAnalysis={setAnalysis}
         hazardInfo={{ status: hazardStatus, counts: hazardCounts }}
+        crisisInfo={{ outbreakStatus, outbreakCount: outbreaksAll.length, nuclearCount: NUCLEAR_PLANTS.length }}
         onClose={() => setLeftOpen(false)}
       />
 

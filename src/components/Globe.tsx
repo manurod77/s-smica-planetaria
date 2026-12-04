@@ -27,6 +27,7 @@ import { depthColor, magRadius, recencyBrightness } from '../lib/scales';
 import { buildLinePositions } from '../lib/tectonics';
 import { buildSstTexture, loadSst } from '../lib/sst';
 import type { LiveCamera } from '../data/cameras';
+import { NUCLEAR_COLOR, OUTBREAK_COLOR, type NuclearPlant, type Outbreak } from '../lib/crisis';
 import { ALERT_COLOR, HAZARD_GLYPH, HAZARD_LABEL, type Hazard } from '../lib/hazards';
 import { PHASE_COLOR, PHASE_LABEL, phaseOfValue } from '../lib/enso';
 
@@ -49,6 +50,10 @@ export interface GlobeLayers {
   /** mapa de calor de la anomalía de temperatura del mar */
   sst: boolean;
   cameras: boolean;
+  /** avisos de brotes de la OMS */
+  outbreaks: boolean;
+  /** centrales nucleares (instalaciones) */
+  nuclear: boolean;
   /** actividad sísmica (sismos, ondas, etiquetas, anillos de clúster) */
   seismic: boolean;
   tc: boolean;
@@ -85,6 +90,10 @@ interface GlobeProps {
   enso: number | null;
   /** índice del mes en la grilla de temperatura del mar */
   sstMonth: number;
+  outbreaks: Outbreak[];
+  nuclear: NuclearPlant[];
+  pointKey: string | null;
+  onPoint: (key: string) => void;
   hazards: Hazard[];
   hazardId: string | null;
   onHazard: (id: string) => void;
@@ -585,6 +594,62 @@ function HazardPins({ items, activeId, earth, onPick }: { items: Hazard[]; activ
   );
 }
 
+function OutbreakPins({ items, activeKey, earth, onPick }: { items: Outbreak[]; activeKey: string | null; earth: React.RefObject<Mesh | null>; onPick: (key: string) => void }) {
+  return (
+    <>
+      {items.map((o) => (
+        <Html key={o.id} position={latLonToVec3(o.lat, o.lon, 1.012)} occlude={[earth as React.RefObject<Object3D>]} zIndexRange={[6, 0]}>
+          <button
+            type="button"
+            className={`hz-pin${`outbreak:${o.id}` === activeKey ? ' on' : ''}`}
+            style={{ borderColor: OUTBREAK_COLOR, color: OUTBREAK_COLOR }}
+            onClick={() => onPick(`outbreak:${o.id}`)}
+            aria-label={`Brote: ${o.disease}, ${o.country}`}
+            title={`${o.disease} · ${o.country}`}
+          >
+            B
+          </button>
+        </Html>
+      ))}
+    </>
+  );
+}
+
+function NuclearPoints({ plants, onPick }: { plants: NuclearPlant[]; onPick: (key: string) => void }) {
+  const ref = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const m = ref.current;
+    if (!m) return;
+    const o = new Object3D();
+    const c = new Color();
+    plants.forEach((p, i) => {
+      o.position.copy(latLonToVec3(p.lat, p.lon, 1.006));
+      o.lookAt(0, 0, 0);
+      o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+      m.setColorAt(i, c.set(NUCLEAR_COLOR[p.status]));
+    });
+    m.count = plants.length;
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  }, [plants]);
+  return (
+    <instancedMesh
+      ref={ref}
+      args={[undefined, undefined, Math.max(plants.length, 1)]}
+      frustumCulled={false}
+      onClick={(e) => {
+        if (e.instanceId == null) return;
+        e.stopPropagation();
+        onPick(`nuclear:${plants[e.instanceId].id}`);
+      }}
+    >
+      <circleGeometry args={[0.011, 14]} />
+      <meshBasicMaterial side={DoubleSide} toneMapped={false} />
+    </instancedMesh>
+  );
+}
+
 /** Región Niño 3.4 (5°N–5°S, 170°W–120°W) coloreada por la fase del índice en el instante mostrado. */
 function EnsoOverlay({ value, label, earth }: { value: number; label: string; earth: React.RefObject<Mesh | null> }) {
   const phase = phaseOfValue(value)!;
@@ -648,7 +713,7 @@ function EnsoOverlay({ value, label, earth }: { value: number; label: string; ea
 
 const NO_QUAKES: Quake[] = [];
 
-export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selected, focus, zoom, layers, enso, sstMonth, hazards, hazardId, onHazard, cams, camId, onCamera, indexLabel, onSelect }: GlobeProps) {
+export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selected, focus, zoom, layers, enso, sstMonth, outbreaks, nuclear, pointKey, onPoint, hazards, hazardId, onHazard, cams, camId, onCamera, indexLabel, onSelect }: GlobeProps) {
   const earthRef = useRef<Mesh>(null);
   const initial = useMemo(() => latLonToVec3(focus.lat, focus.lon, focus.distance).toArray(), []); // eslint-disable-line react-hooks/exhaustive-deps
   const volumetric = layers.depthScale > 0;
@@ -674,6 +739,8 @@ export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selec
       <Headlight />
       {layers.atmosphere && <Atmosphere volumetric={volumetric} />}
       {hazards.length > 0 && <HazardPins items={hazards} activeId={hazardId} earth={earthRef} onPick={onHazard} />}
+      {layers.outbreaks && outbreaks.length > 0 && <OutbreakPins items={outbreaks} activeKey={pointKey} earth={earthRef} onPick={onPoint} />}
+      {layers.nuclear && <NuclearPoints plants={nuclear} onPick={onPoint} />}
       {layers.cameras && <CameraPins cams={cams} activeId={camId} earth={earthRef} onPick={onCamera} />}
       {layers.sst && <SeaTemp month={sstMonth} />}
       {layers.enso && enso !== null && <EnsoOverlay value={enso} label={indexLabel} earth={earthRef} />}

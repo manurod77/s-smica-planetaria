@@ -118,6 +118,8 @@ export interface Layers {
   sst: boolean;
   /** marcadores de cámaras públicas en vivo */
   cameras: boolean;
+  outbreaks: boolean;
+  nuclear: boolean;
   /** actividad sísmica */
   seismic: boolean;
   /** desastres naturales activos (GDACS), uno por tipo */
@@ -176,6 +178,7 @@ export function LeftPanel({
   analysis,
   setAnalysis,
   hazardInfo,
+  crisisInfo,
   onClose,
 }: {
   open: boolean;
@@ -191,6 +194,7 @@ export function LeftPanel({
   catalog: { status: Record<SourceKey, SourceStatus>; stats: MergeStats } | null;
   analysis: Analysis;
   setAnalysis: (a: Analysis) => void;
+  crisisInfo: { outbreakStatus: 'idle' | 'loading' | 'ok' | 'error'; outbreakCount: number; nuclearCount: number };
   hazardInfo: { status: 'idle' | 'loading' | 'ok' | 'error'; counts: Record<HazardType, number> };
   onClose: () => void;
 }) {
@@ -389,6 +393,20 @@ export function LeftPanel({
         </label>
         {hazardInfo.status === 'error' && <p className="hint">No se pudo consultar GDACS. Reintenta al recargar.</p>}
         <p className="hint">Eventos de los últimos 30 días con el nivel de alerta publicado por GDACS (ONU / UE).</p>
+      </Fold>
+
+      <Fold title="Crisis humana" defaultOpen>
+        <label className="check">
+          <input type="checkbox" checked={layers.outbreaks} onChange={(e) => lay('outbreaks', e.target.checked)} />
+          <span>Brotes y pandemias <small className="muted">({crisisInfo.outbreakCount})</small></span>
+        </label>
+        {crisisInfo.outbreakStatus === 'error' && <p className="hint">No se pudo consultar a la OMS.</p>}
+        <p className="hint">Avisos de la OMS de los últimos 180 días. La OMS no da coordenadas: el marcador va en el centro del país que nombra el aviso (aproximación propia).</p>
+        <label className="check">
+          <input type="checkbox" checked={layers.nuclear} onChange={(e) => lay('nuclear', e.target.checked)} />
+          <span>Centrales nucleares <small className="muted">({crisisInfo.nuclearCount})</small></span>
+        </label>
+        <p className="hint">Ubicación de reactores civiles (en operación, en construcción, suspendidos). Muestra instalaciones, no un nivel de riesgo.</p>
       </Fold>
 
       <Fold title="Observación">
