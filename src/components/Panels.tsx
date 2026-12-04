@@ -7,6 +7,7 @@ import { DEPTH_RANGE, MAG_RANGE, depthColor, formatAgo, formatUtc } from '../lib
 import { formatLat, formatLon } from '../lib/geo';
 import { REGIONS } from '../lib/regions';
 import { HAZARD_LABEL, type HazardType } from '../lib/hazards';
+import type { MysteryKind } from '../data/mysteries';
 
 /* ───────────────────────── Barra superior ───────────────────────── */
 
@@ -120,6 +121,11 @@ export interface Layers {
   cameras: boolean;
   outbreaks: boolean;
   nuclear: boolean;
+  cryptid: boolean;
+  oopart: boolean;
+  place: boolean;
+  energy: boolean;
+  cult: boolean;
   /** actividad sísmica */
   seismic: boolean;
   /** desastres naturales activos (GDACS), uno por tipo */
@@ -179,6 +185,7 @@ export function LeftPanel({
   setAnalysis,
   hazardInfo,
   crisisInfo,
+  mysteryCounts,
   onClose,
 }: {
   open: boolean;
@@ -194,6 +201,7 @@ export function LeftPanel({
   catalog: { status: Record<SourceKey, SourceStatus>; stats: MergeStats } | null;
   analysis: Analysis;
   setAnalysis: (a: Analysis) => void;
+  mysteryCounts: Record<MysteryKind, number>;
   crisisInfo: { outbreakStatus: 'idle' | 'loading' | 'ok' | 'error'; outbreakCount: number; nuclearCount: number };
   hazardInfo: { status: 'idle' | 'loading' | 'ok' | 'error'; counts: Record<HazardType, number> };
   onClose: () => void;
@@ -407,6 +415,30 @@ export function LeftPanel({
           <span>Centrales nucleares <small className="muted">({crisisInfo.nuclearCount})</small></span>
         </label>
         <p className="hint">Ubicación de reactores civiles (en operación, en construcción, suspendidos). Muestra instalaciones, no un nivel de riesgo.</p>
+      </Fold>
+
+      <Fold title="Misterios y folclore">
+        <label className="check">
+          <input type="checkbox" checked={layers.cryptid} onChange={(e) => lay('cryptid', e.target.checked)} />
+          <span>Criptidos <small className="muted">({mysteryCounts.cryptid})</small></span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={layers.oopart} onChange={(e) => lay('oopart', e.target.checked)} />
+          <span>Objetos fuera de lugar <small className="muted">({mysteryCounts.oopart})</small></span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={layers.place} onChange={(e) => lay('place', e.target.checked)} />
+          <span>Lugares misteriosos y anomalías <small className="muted">({mysteryCounts.place})</small></span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={layers.energy} onChange={(e) => lay('energy', e.target.checked)} />
+          <span>Lugares energéticos y portales <small className="muted">({mysteryCounts.energy})</small></span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={layers.cult} onChange={(e) => lay('cult', e.target.checked)} />
+          <span>Sectas y cultos (hechos históricos) <small className="muted">({mysteryCounts.cult})</small></span>
+        </label>
+        <p className="hint">Lista curada a mano, no un registro en vivo. Cada ficha indica si es un fenómeno medido, un hecho histórico, folclore sin verificar o algo explicado. No se dibujan radios de acción: no hay una medida con fuente. Las sectas se muestran solo como hechos históricos documentados.</p>
       </Fold>
 
       <Fold title="Observación">

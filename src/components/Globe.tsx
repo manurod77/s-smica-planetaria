@@ -27,6 +27,7 @@ import { depthColor, magRadius, recencyBrightness } from '../lib/scales';
 import { buildLinePositions } from '../lib/tectonics';
 import { buildSstTexture, loadSst } from '../lib/sst';
 import type { LiveCamera } from '../data/cameras';
+import { KIND_COLOR, type Mystery } from '../data/mysteries';
 import { NUCLEAR_COLOR, OUTBREAK_COLOR, type NuclearPlant, type Outbreak } from '../lib/crisis';
 import { ALERT_COLOR, HAZARD_GLYPH, HAZARD_LABEL, type Hazard } from '../lib/hazards';
 import { PHASE_COLOR, PHASE_LABEL, phaseOfValue } from '../lib/enso';
@@ -54,6 +55,12 @@ export interface GlobeLayers {
   outbreaks: boolean;
   /** centrales nucleares (instalaciones) */
   nuclear: boolean;
+  /** misterios y folclore, un interruptor por tipo */
+  cryptid: boolean;
+  oopart: boolean;
+  place: boolean;
+  energy: boolean;
+  cult: boolean;
   /** actividad sísmica (sismos, ondas, etiquetas, anillos de clúster) */
   seismic: boolean;
   tc: boolean;
@@ -92,6 +99,7 @@ interface GlobeProps {
   sstMonth: number;
   outbreaks: Outbreak[];
   nuclear: NuclearPlant[];
+  mysteries: Mystery[];
   pointKey: string | null;
   onPoint: (key: string) => void;
   hazards: Hazard[];
@@ -615,36 +623,45 @@ function OutbreakPins({ items, activeKey, earth, onPick }: { items: Outbreak[]; 
   );
 }
 
-function NuclearPoints({ plants, onPick }: { plants: NuclearPlant[]; onPick: (key: string) => void }) {
+interface Dot {
+  key: string;
+  lat: number;
+  lon: number;
+  color: string;
+}
+
+/** Puntos instanciados sobre el globo (cientos sin coste); el clic devuelve la clave del punto. */
+function Dots({ items, radius = 0.011, onPick }: { items: Dot[]; radius?: number; onPick: (key: string) => void }) {
   const ref = useRef<InstancedMesh>(null);
   useLayoutEffect(() => {
     const m = ref.current;
     if (!m) return;
     const o = new Object3D();
     const c = new Color();
-    plants.forEach((p, i) => {
+    items.forEach((p, i) => {
       o.position.copy(latLonToVec3(p.lat, p.lon, 1.006));
       o.lookAt(0, 0, 0);
       o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
-      m.setColorAt(i, c.set(NUCLEAR_COLOR[p.status]));
+      m.setColorAt(i, c.set(p.color));
     });
-    m.count = plants.length;
+    m.count = items.length;
     m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
-  }, [plants]);
+  }, [items]);
   return (
     <instancedMesh
+      key={items.length}
       ref={ref}
-      args={[undefined, undefined, Math.max(plants.length, 1)]}
+      args={[undefined, undefined, Math.max(items.length, 1)]}
       frustumCulled={false}
       onClick={(e) => {
         if (e.instanceId == null) return;
         e.stopPropagation();
-        onPick(`nuclear:${plants[e.instanceId].id}`);
+        onPick(items[e.instanceId].key);
       }}
     >
-      <circleGeometry args={[0.011, 14]} />
+      <circleGeometry args={[radius, 14]} />
       <meshBasicMaterial side={DoubleSide} toneMapped={false} />
     </instancedMesh>
   );
@@ -713,11 +730,16 @@ function EnsoOverlay({ value, label, earth }: { value: number; label: string; ea
 
 const NO_QUAKES: Quake[] = [];
 
-export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selected, focus, zoom, layers, enso, sstMonth, outbreaks, nuclear, pointKey, onPoint, hazards, hazardId, onHazard, cams, camId, onCamera, indexLabel, onSelect }: GlobeProps) {
+export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selected, focus, zoom, layers, enso, sstMonth, outbreaks, nuclear, mysteries, pointKey, onPoint, hazards, hazardId, onHazard, cams, camId, onCamera, indexLabel, onSelect }: GlobeProps) {
   const earthRef = useRef<Mesh>(null);
   const initial = useMemo(() => latLonToVec3(focus.lat, focus.lon, focus.distance).toArray(), []); // eslint-disable-line react-hooks/exhaustive-deps
   const volumetric = layers.depthScale > 0;
   const seismic = layers.seismic;
+  const nuclearDots = useMemo<Dot[]>(() => nuclear.map((p) => ({ key: `nuclear:${p.id}`, lat: p.lat, lon: p.lon, color: NUCLEAR_COLOR[p.status] })), [nuclear]);
+  const mysteryDots = useMemo<Dot[]>(() => {
+    const on = { cryptid: layers.cryptid, oopart: layers.oopart, place: layers.place, energy: layers.energy, cult: layers.cult };
+    return mysteries.filter((m) => on[m.kind]).map((m) => ({ key: `mystery:${m.id}`, lat: m.lat, lon: m.lon, color: KIND_COLOR[m.kind] }));
+  }, [mysteries, layers.cryptid, layers.oopart, layers.place, layers.energy, layers.cult]);
   return (
     <Canvas
       dpr={[1, 2]}
@@ -740,7 +762,8 @@ export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selec
       {layers.atmosphere && <Atmosphere volumetric={volumetric} />}
       {hazards.length > 0 && <HazardPins items={hazards} activeId={hazardId} earth={earthRef} onPick={onHazard} />}
       {layers.outbreaks && outbreaks.length > 0 && <OutbreakPins items={outbreaks} activeKey={pointKey} earth={earthRef} onPick={onPoint} />}
-      {layers.nuclear && <NuclearPoints plants={nuclear} onPick={onPoint} />}
+      {layers.nuclear && <Dots items={nuclearDots} onPick={onPoint} />}
+      {mysteryDots.length > 0 && <Dots items={mysteryDots} radius={0.013} onPick={onPoint} />}
       {layers.cameras && <CameraPins cams={cams} activeId={camId} earth={earthRef} onPick={onCamera} />}
       {layers.sst && <SeaTemp month={sstMonth} />}
       {layers.enso && enso !== null && <EnsoOverlay value={enso} label={indexLabel} earth={earthRef} />}

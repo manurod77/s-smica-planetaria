@@ -13,6 +13,7 @@ import { CAMERAS, type LiveCamera } from './data/cameras';
 import { CameraViewer, CamerasSection } from './components/Cameras';
 import { HazardCard } from './components/HazardCard';
 import { PointCard } from './components/PointCard';
+import { KIND_LABEL, MYSTERIES, VERDICT_LABEL, type MysteryKind } from './data/mysteries';
 import { fetchOutbreaks, NUCLEAR_LABEL, NUCLEAR_PLANTS, NUCLEAR_SOURCE, OUTBREAK_SOURCE, type Outbreak } from './lib/crisis';
 import { fetchHazards, type Hazard, type HazardType } from './lib/hazards';
 import { EnsoSection } from './components/Enso';
@@ -110,6 +111,11 @@ export function App() {
     cameras: true,
     outbreaks: true,
     nuclear: false,
+    cryptid: false,
+    oopart: false,
+    place: false,
+    energy: false,
+    cult: false,
     seismic: true,
     tc: true,
     fl: true,
@@ -434,6 +440,11 @@ export function App() {
       })
       .catch(() => setOutbreakStatus('error'));
   }, [layers.outbreaks]);
+  const mysteryCounts = useMemo(() => {
+    const c: Record<MysteryKind, number> = { cryptid: 0, oopart: 0, place: 0, energy: 0, cult: 0 };
+    for (const m of MYSTERIES) c[m.kind]++;
+    return c;
+  }, []);
   const openPoint = (key: string) => {
     setCamId(null);
     setHazardId(null);
@@ -456,6 +467,19 @@ export function App() {
         hrefLabel: 'Aviso en la OMS',
         source: OUTBREAK_SOURCE,
         note: 'Ubicación aproximada: centro del país nombrado en el aviso.',
+      };
+    }
+    if (kind === 'mystery') {
+      const m = MYSTERIES.find((x) => x.id === id);
+      if (!m) return null;
+      return {
+        title: m.name,
+        sub: `${KIND_LABEL[m.kind]} · ${m.place}`,
+        lines: [VERDICT_LABEL[m.verdict], ...(m.when ? [`Periodo: ${m.when}`] : []), m.text],
+        href: m.url,
+        hrefLabel: 'Fuente (Wikipedia)',
+        source: { name: 'Wikipedia', url: 'https://www.wikipedia.org' },
+        note: m.approx ? 'Ubicación aproximada de una región o de un sitio no puntual.' : 'Lista curada a mano.',
       };
     }
     const p = NUCLEAR_PLANTS.find((x) => String(x.id) === id);
@@ -518,6 +542,7 @@ export function App() {
           sstMonth={sstNow.index}
           outbreaks={outbreaksAll}
           nuclear={NUCLEAR_PLANTS}
+          mysteries={MYSTERIES}
           pointKey={pointKey}
           onPoint={openPoint}
           hazards={hazardsShown}
@@ -633,6 +658,7 @@ export function App() {
         analysis={analysis}
         setAnalysis={setAnalysis}
         hazardInfo={{ status: hazardStatus, counts: hazardCounts }}
+        mysteryCounts={mysteryCounts}
         crisisInfo={{ outbreakStatus, outbreakCount: outbreaksAll.length, nuclearCount: NUCLEAR_PLANTS.length }}
         onClose={() => setLeftOpen(false)}
       />
