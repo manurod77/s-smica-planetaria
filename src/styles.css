@@ -1251,13 +1251,43 @@ input[type='range'] {
 }
 /* las fichas flotantes no deben quedar bajo el panel izquierdo */
 .cam-viewer {
+  left: 16px;
+}
+.cam-viewer.shift {
   left: calc(var(--panel-w) + 28px);
 }
 @media (max-width: 820px) {
-  .cam-viewer {
+  .cam-viewer,
+  .cam-viewer.shift {
     left: 8px;
     right: 8px;
     width: auto;
     top: calc(var(--top-h) + 8px);
+  }
+}
+
+/* ── Paneles laterales retráctiles en escritorio ── */
+.panel {
+  transition: transform 0.22s ease, visibility 0s;
+}
+.panel-left:not(.open) {
+  transform: translateX(calc(-100% - 16px));
+  visibility: hidden;
+  transition: transform 0.22s ease, visibility 0s linear 0.22s;
+}
+.panel-right:not(.open) {
+  transform: translateX(calc(100% + 16px));
+  visibility: hidden;
+  transition: transform 0.22s ease, visibility 0s linear 0.22s;
+}
+.panel-head {
+  display: flex;
+}
+@media (max-width: 820px) {
+  .panel-right:not(.open) {
+    transform: translateY(calc(100% + var(--bottom-h) + 24px));
+  }
+  .panel-left:not(.open) {
+    transform: translateX(-102%);
   }
 }

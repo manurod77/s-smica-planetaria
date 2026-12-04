@@ -21,9 +21,9 @@ export function CamerasSection({ activeId, onPick }: { activeId: string | null; 
 }
 
 /** Visor flotante sobre el globo. */
-export function CameraViewer({ cam, onClose }: { cam: LiveCamera; onClose: () => void }) {
+export function CameraViewer({ cam, onClose, shift }: { cam: LiveCamera; onClose: () => void; shift: boolean }) {
   return (
-    <div className="cam-viewer" role="dialog" aria-label={`Cámara: ${cam.name}`}>
+    <div className={`cam-viewer${shift ? ' shift' : ''}`} role="dialog" aria-label={`Cámara: ${cam.name}`}>
       <div className="cam-head">
         <div>
           <div className="cam-title">{cam.name}</div>

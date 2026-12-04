@@ -91,8 +91,8 @@ export function App() {
   const [now, setNow] = useState(() => Date.now());
   const [refreshTick, setRefreshTick] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [leftOpen, setLeftOpen] = useState(false);
-  const [rightOpen, setRightOpen] = useState(false);
+  const [leftOpen, setLeftOpen] = useState(() => !isNarrow());
+  const [rightOpen, setRightOpen] = useState(() => !isNarrow());
   const [layers, setLayers] = useState<Layers>({
     borders: true,
     graticule: true,
@@ -103,6 +103,7 @@ export function App() {
     enso: false,
     sst: true,
     cameras: true,
+    seismic: true,
     tc: true,
     fl: true,
     dr: false,
@@ -427,12 +428,14 @@ export function App() {
   const openHazard = (id: string) => {
     setCamId(null);
     setHazardId(id);
+    setLeftOpen(false);
     if (isNarrow()) setRightOpen(false);
   };
   const camera = CAMERAS.find((c) => c.id === camId) ?? null;
   const openCamera = (id: string) => {
     setHazardId(null);
     setCamId(id);
+    setLeftOpen(false);
     if (isNarrow()) setRightOpen(false);
   };
   const pickCamera = (c: LiveCamera) => {
@@ -510,8 +513,8 @@ export function App() {
         </button>
       )}
 
-      {hazard && <HazardCard hz={hazard} onClose={() => setHazardId(null)} />}
-      {camera && <CameraViewer cam={camera} onClose={() => setCamId(null)} />}
+      {hazard && <HazardCard shift={leftOpen} hz={hazard} onClose={() => setHazardId(null)} />}
+      {camera && <CameraViewer shift={leftOpen} cam={camera} onClose={() => setCamId(null)} />}
 
       {layers.sst && (
         <div className="sst-legend" aria-label="Escala de anomalía de temperatura del mar">

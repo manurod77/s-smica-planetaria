@@ -49,6 +49,8 @@ export interface GlobeLayers {
   /** mapa de calor de la anomalía de temperatura del mar */
   sst: boolean;
   cameras: boolean;
+  /** actividad sísmica (sismos, ondas, etiquetas, anillos de clúster) */
+  seismic: boolean;
   tc: boolean;
   fl: boolean;
   dr: boolean;
@@ -644,10 +646,13 @@ function EnsoOverlay({ value, label, earth }: { value: number; label: string; ea
   );
 }
 
+const NO_QUAKES: Quake[] = [];
+
 export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selected, focus, zoom, layers, enso, sstMonth, hazards, hazardId, onHazard, cams, camId, onCamera, indexLabel, onSelect }: GlobeProps) {
   const earthRef = useRef<Mesh>(null);
   const initial = useMemo(() => latLonToVec3(focus.lat, focus.lon, focus.distance).toArray(), []); // eslint-disable-line react-hooks/exhaustive-deps
   const volumetric = layers.depthScale > 0;
+  const seismic = layers.seismic;
   return (
     <Canvas
       dpr={[1, 2]}
@@ -661,7 +666,7 @@ export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selec
         borders={layers.borders}
         graticule={layers.graticule}
         volumetric={volumetric}
-        quakes={quakes}
+        quakes={seismic ? quakes : NO_QUAKES}
         depthScale={layers.depthScale}
         onSelect={onSelect}
         meshRef={earthRef}
@@ -673,11 +678,11 @@ export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selec
       {layers.sst && <SeaTemp month={sstMonth} />}
       {layers.enso && enso !== null && <EnsoOverlay value={enso} label={indexLabel} earth={earthRef} />}
       <PlateLines ring={layers.ring} plates={layers.plates} />
-      <Quakes quakes={quakes} capacity={capacity} refTime={refTime} windowMs={windowMs} depthScale={layers.depthScale} />
-      <Pulses quakes={quakes} depthScale={layers.depthScale} />
-      <Labels quakes={quakes} earth={earthRef} depthScale={layers.depthScale} />
-      <ClusterRings marks={clusterMarks} />
-      {selected && <SelectionRing quake={selected} depthScale={layers.depthScale} />}
+      {seismic && <Quakes quakes={quakes} capacity={capacity} refTime={refTime} windowMs={windowMs} depthScale={layers.depthScale} />}
+      {seismic && <Pulses quakes={quakes} depthScale={layers.depthScale} />}
+      {seismic && <Labels quakes={quakes} earth={earthRef} depthScale={layers.depthScale} />}
+      {seismic && <ClusterRings marks={clusterMarks} />}
+      {seismic && selected && <SelectionRing quake={selected} depthScale={layers.depthScale} />}
       <OrbitControls
         makeDefault
         enableDamping

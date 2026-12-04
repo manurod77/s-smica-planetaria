@@ -42,7 +42,7 @@ export function TopBar({
           : 'Conectado · USGS + EMSC';
   return (
     <header className="topbar">
-      <button className="icon-btn only-mobile" onClick={onToggleLeft} aria-label="Filtros y capas">
+      <button className="icon-btn" onClick={onToggleLeft} aria-label="Mostrar u ocultar filtros y capas" title="Filtros y capas">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
           <path d="M4 6h16M7 12h10M10 18h4" />
         </svg>
@@ -87,7 +87,7 @@ export function TopBar({
           ))}
         </select>
       </label>
-      <button className="icon-btn only-mobile" onClick={onToggleRight} aria-label="Eventos y detalle">
+      <button className="icon-btn" onClick={onToggleRight} aria-label="Mostrar u ocultar eventos y detalle" title="Eventos y detalle">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
           <path d="M4 6h16M4 12h16M4 18h10" />
         </svg>
@@ -118,6 +118,8 @@ export interface Layers {
   sst: boolean;
   /** marcadores de cámaras públicas en vivo */
   cameras: boolean;
+  /** actividad sísmica */
+  seismic: boolean;
   /** desastres naturales activos (GDACS), uno por tipo */
   tc: boolean;
   fl: boolean;
@@ -198,7 +200,7 @@ export function LeftPanel({
 
   return (
     <aside className={`panel panel-left ${open ? 'open' : ''}`} aria-label="Filtros y capas">
-      <div className="panel-head only-mobile">
+      <div className="panel-head">
         <span>Filtros y capas</span>
         <button className="link-btn" onClick={onClose}>
           Cerrar
@@ -334,7 +336,11 @@ export function LeftPanel({
         <p className="hint">Aproximación propia basada en límites de placas PB2002; no es una delimitación oficial.</p>
       </Fold>
 
-      <Fold title="Geofísica">
+      <Fold title="Geofísica" defaultOpen>
+        <label className="check">
+          <input type="checkbox" checked={layers.seismic} onChange={(e) => lay('seismic', e.target.checked)} />
+          <span>Actividad sísmica</span>
+        </label>
         <label className="check">
           <input type="checkbox" checked={layers.plates} onChange={(e) => lay('plates', e.target.checked)} />
           <span>Límites de placas</span>
@@ -601,7 +607,7 @@ export function RightPanel({
 
   return (
     <aside className={`panel panel-right ${open ? 'open' : ''}`} aria-label="Eventos y detalle">
-      <div className="panel-head only-mobile">
+      <div className="panel-head">
         <span>Eventos</span>
         <button className="link-btn" onClick={onClose}>
           Cerrar

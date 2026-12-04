@@ -3,9 +3,9 @@ import { ALERT_COLOR, ALERT_LABEL, HAZARD_LABEL, HAZARD_SOURCE, type Hazard } fr
 const fmt = (t: number | null) => (t ? new Date(t).toISOString().slice(0, 10) : '—');
 
 /** Ficha del evento seleccionado (fuente y enlace al informe oficial siempre visibles). */
-export function HazardCard({ hz, onClose }: { hz: Hazard; onClose: () => void }) {
+export function HazardCard({ hz, onClose, shift }: { hz: Hazard; onClose: () => void; shift: boolean }) {
   return (
-    <div className="cam-viewer" role="dialog" aria-label={`Evento: ${hz.name}`}>
+    <div className={`cam-viewer${shift ? ' shift' : ''}`} role="dialog" aria-label={`Evento: ${hz.name}`}>
       <div className="cam-head">
         <div>
           <div className="cam-title">{hz.name}</div>
