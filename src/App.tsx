@@ -547,11 +547,11 @@ export function App() {
         onRegion={onRegion}
         onToggleLeft={() => {
           setLeftOpen((v) => !v);
-          setRightOpen(false);
+          if (isNarrow()) setRightOpen(false);
         }}
         onToggleRight={() => {
           setRightOpen((v) => !v);
-          setLeftOpen(false);
+          if (isNarrow()) setLeftOpen(false);
         }}
         onRetry={() => setRefreshTick((n) => n + 1)}
       />
