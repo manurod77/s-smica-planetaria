@@ -84,7 +84,7 @@ export function App() {
     borders: true,
     graticule: true,
     atmosphere: true,
-    autoRotate: true,
+    autoRotate: false,
     plates: true,
     ring: true,
     depthScale: 0,
@@ -98,6 +98,12 @@ export function App() {
   const [speed, setSpeed] = useState(1);
   const [trail, setTrail] = useState<TrailMode>('estela');
   const tokenRef = useRef(0);
+  const [zoom, setZoom] = useState<{ dir: 1 | -1; token: number }>({ dir: 1, token: 0 });
+  const [navHint, setNavHint] = useState(true);
+  useEffect(() => {
+    const t = window.setTimeout(() => setNavHint(false), 12000);
+    return () => window.clearTimeout(t);
+  }, []);
   const [history, setHistory] = useState<HistoryInfo | null>(null);
   useEffect(() => {
     const ctrl = new AbortController();
@@ -372,10 +378,38 @@ export function App() {
           windowMs={brightWindow}
           selected={selected}
           focus={focus}
+          zoom={zoom}
           layers={layers}
           onSelect={selectFromGlobe}
         />
       </div>
+
+      <div className="globe-tools" role="group" aria-label="Controles de vista">
+        <button type="button" aria-label="Acercar" title="Acercar" onClick={() => setZoom((z) => ({ dir: 1, token: z.token + 1 }))}>
+          +
+        </button>
+        <button type="button" aria-label="Alejar" title="Alejar" onClick={() => setZoom((z) => ({ dir: -1, token: z.token + 1 }))}>
+          −
+        </button>
+        <button type="button" aria-label="Restablecer vista" title="Restablecer vista" onClick={() => onRegion('global')}>
+          ⌂
+        </button>
+        <button
+          type="button"
+          aria-label="Rotación automática"
+          title="Rotación automática"
+          className={layers.autoRotate ? 'on' : ''}
+          onClick={() => setLayers((l) => ({ ...l, autoRotate: !l.autoRotate }))}
+        >
+          ⟳
+        </button>
+      </div>
+
+      {navHint && (
+        <div className="nav-hint" onClick={() => setNavHint(false)}>
+          Arrastra para girar · usa + / − para acercar · toca un punto para ver el sismo
+        </div>
+      )}
 
       <TopBar
         state={state}

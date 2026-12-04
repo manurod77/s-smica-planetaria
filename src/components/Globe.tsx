@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, Stars } from '@react-three/drei';
+import { Html, OrbitControls, Stars } from '@react-three/drei';
 import {
   AdditiveBlending,
   BackSide,
   BufferAttribute,
   BufferGeometry,
   Color,
+  DirectionalLight,
   InstancedMesh,
   Mesh,
   Object3D,
@@ -59,6 +60,8 @@ interface GlobeProps {
   windowMs: number;
   selected: Quake | null;
   focus: FocusTarget;
+  /** solicitud de acercar/alejar desde los botones; `token` cambia en cada pulsación */
+  zoom: { dir: 1 | -1; token: number };
   layers: GlobeLayers;
   onSelect: (q: Quake | null) => void;
 }
@@ -72,6 +75,11 @@ function markerRadius(depthKm: number, depthScale: number): number {
   return Math.max(0.5, SURFACE - (Math.max(depthKm, 0) / EARTH_RADIUS_KM) * depthScale);
 }
 
+/** Radio visible del marcador (unidades del globo): más grande que la escala base para que se lea en pantallas pequeñas. */
+function markSize(mag: number): number {
+  return Math.max(0.0085, magRadius(mag) * 1.7);
+}
+
 function zoomFactor(camDist: number): number {
   return Math.min(1, Math.max(0.2, (camDist - 1) / 3.4));
 }
@@ -83,6 +91,7 @@ function Earth({
   quakes,
   depthScale,
   onSelect,
+  meshRef,
 }: {
   borders: boolean;
   graticule: boolean;
@@ -90,6 +99,7 @@ function Earth({
   quakes: Quake[];
   depthScale: number;
   onSelect: (q: Quake | null) => void;
+  meshRef: React.RefObject<Mesh | null>;
 }) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const size = useThree((s) => s.size);
@@ -114,7 +124,7 @@ function Earth({
       const dx = ((v.x - ndcX) * size.width) / 2;
       const dy = ((v.y - ndcY) * size.height) / 2;
       const dist = Math.hypot(dx, dy);
-      const radiusPx = Math.max(11, magRadius(q.mag) * zs * pxPerUnit * 1.5);
+      const radiusPx = Math.max(16, markSize(q.mag) * zs * pxPerUnit * 1.5);
       if (dist > radiusPx) continue;
       const score = dist / radiusPx;
       if (score < bestScore) {
@@ -127,6 +137,7 @@ function Earth({
 
   return (
     <mesh
+      ref={meshRef}
       onClick={(e) => {
         if (e.delta > 4) return; // fue un arrastre, no un clic
         e.stopPropagation();
@@ -134,7 +145,7 @@ function Earth({
       }}
     >
       <sphereGeometry args={[GLOBE_RADIUS, 128, 64]} />
-      <meshBasicMaterial
+      <meshLambertMaterial
         key={volumetric ? 'volumetric' : 'solid'} /* cambiar `transparent` exige recompilar el material */
         map={texture}
         toneMapped={false}
@@ -158,7 +169,7 @@ const atmosphereMaterial = new ShaderMaterial({
     varying vec3 vNormal;
     void main() {
       float intensity = pow(max(0.0, 0.68 - dot(vNormal, vec3(0.0, 0.0, 1.0))), 3.0);
-      gl_FragColor = vec4(0.28, 0.55, 0.85, 1.0) * intensity * 1.1;
+      gl_FragColor = vec4(0.30, 0.62, 0.92, 1.0) * intensity * 0.85;
     }
   `,
   blending: AdditiveBlending,
@@ -178,7 +189,7 @@ function Atmosphere({ volumetric }: { volumetric: boolean }) {
           <meshBasicMaterial transparent colorWrite={false} depthWrite />
         </mesh>
       )}
-      <mesh scale={1.14} material={atmosphereMaterial} renderOrder={2} raycast={() => null}>
+      <mesh scale={1.12} material={atmosphereMaterial} renderOrder={2} raycast={() => null}>
         <sphereGeometry args={[GLOBE_RADIUS, 64, 48]} />
       </mesh>
     </group>
@@ -243,13 +254,13 @@ function Quakes({
       if (!c || !h) return;
       const dummy = new Object3D();
       quakes.forEach((q, i) => {
-        const r = magRadius(q.mag) * zs;
+        const r = markSize(q.mag) * zs;
         latLonToVec3(q.lat, q.lon, markerRadius(q.depth, depthScale), dummy.position);
         dummy.scale.setScalar(r);
         dummy.updateMatrix();
         c.setMatrixAt(i, dummy.matrix);
-        // halo solo para eventos M ≥ 5 (refuerza lectura de los mayores sin saturar)
-        dummy.scale.setScalar(q.mag >= 5 ? r * 2.2 : 0);
+        // resplandor: M ≥ 3.5 (más amplio en los mayores); los menores no lo llevan para no saturar secuencias densas
+        dummy.scale.setScalar(q.mag >= 5 ? r * 3.1 : q.mag >= 3.5 ? r * 2.3 : 0);
         dummy.updateMatrix();
         h.setMatrixAt(i, dummy.matrix);
       });
@@ -293,12 +304,90 @@ function Quakes({
     <group>
       <instancedMesh key={`h${cap}`} ref={halo} args={[undefined, undefined, cap]} raycast={noRaycast} frustumCulled={false}>
         <sphereGeometry args={[1, 10, 8]} />
-        <meshBasicMaterial transparent opacity={0.1} blending={AdditiveBlending} depthWrite={false} toneMapped={false} />
+        <meshBasicMaterial transparent opacity={0.16} blending={AdditiveBlending} depthWrite={false} toneMapped={false} />
       </instancedMesh>
       <instancedMesh key={`c${cap}`} ref={core} args={[undefined, undefined, cap]} raycast={noRaycast} frustumCulled={false}>
         <sphereGeometry args={[1, 12, 10]} />
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
+    </group>
+  );
+}
+
+/** Luz frontal: sigue a la cámara y da volumen a la esfera (borde más oscuro que el centro). */
+function Headlight() {
+  const light = useRef<DirectionalLight>(null);
+  useFrame(({ camera }) => {
+    const l = light.current;
+    if (!l) return;
+    l.position.copy(camera.position).add(new Vector3(-0.6, 0.8, 0).applyQuaternion(camera.quaternion));
+  });
+  return (
+    <>
+      <ambientLight intensity={0.55} />
+      <directionalLight ref={light} intensity={0.75} />
+    </>
+  );
+}
+
+/** Ondas expansivas sobre los sismos M ≥ 5 (los 10 mayores del periodo visible). */
+function Pulses({ quakes, depthScale }: { quakes: Quake[]; depthScale: number }) {
+  const top = useMemo(() => [...quakes].filter((q) => q.mag >= 5).sort((a, b) => b.mag - a.mag).slice(0, 10), [quakes]);
+  const refs = useRef<Array<Mesh | null>>([]);
+  const items = useMemo(
+    () =>
+      top.flatMap((q) => {
+        const pos = latLonToVec3(q.lat, q.lon, markerRadius(q.depth, depthScale) + 0.0008);
+        const quat = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), latLonToVec3(q.lat, q.lon, 1).normalize());
+        const color = depthColor(q.depth, new Color());
+        return [0, 0.5].map((phase) => ({ q, pos, quat, color, phase }));
+      }),
+    [top, depthScale],
+  );
+
+  useFrame(({ clock, camera }) => {
+    const zs = Math.max(0.4, zoomFactor(camera.position.length()));
+    items.forEach((it, i) => {
+      const m = refs.current[i];
+      if (!m) return;
+      const t = (clock.elapsedTime / 2.4 + it.phase) % 1;
+      const s = markSize(it.q.mag) * zs * (1.4 + t * 7);
+      m.scale.set(s, s, s);
+      (m.material as { opacity: number }).opacity = (1 - t) * 0.75;
+      m.visible = depthScale > 0 || it.pos.dot(camera.position) > 1;
+    });
+  });
+
+  return (
+    <group>
+      {items.map((it, i) => (
+        <mesh key={`${it.q.id}-${it.phase}`} ref={(el) => (refs.current[i] = el)} position={it.pos} quaternion={it.quat} raycast={() => null} renderOrder={4}>
+          <ringGeometry args={[0.9, 1, 48]} />
+          <meshBasicMaterial color={it.color} transparent depthWrite={false} toneMapped={false} side={2} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+const shortPlace = (place: string) => {
+  const p = place.includes(' of ') ? place.split(' of ').slice(1).join(' of ') : place;
+  return p.length > 26 ? `${p.slice(0, 25)}…` : p;
+};
+
+/** Etiquetas de los 4 mayores sismos (solo si miran hacia la cámara). */
+function Labels({ quakes, earth, depthScale }: { quakes: Quake[]; earth: React.RefObject<Mesh | null>; depthScale: number }) {
+  const top = useMemo(() => [...quakes].filter((q) => q.mag >= 5).sort((a, b) => b.mag - a.mag).slice(0, 4), [quakes]);
+  if (depthScale > 0) return null;
+  return (
+    <group>
+      {top.map((q) => (
+        <Html key={q.id} position={latLonToVec3(q.lat, q.lon, SURFACE + 0.004)} occlude={[earth as React.RefObject<Object3D>]} zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
+          <div className="qlabel">
+            <b>M{q.mag.toFixed(1)}</b> {shortPlace(q.place)}
+          </div>
+        </Html>
+      ))}
     </group>
   );
 }
@@ -329,7 +418,7 @@ function SelectionRing({ quake, depthScale }: { quake: Quake; depthScale: number
   );
   const normal = useMemo(() => latLonToVec3(quake.lat, quake.lon, 1), [quake]);
   const quat = useMemo(() => new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), normal), [normal]);
-  const base = Math.max(magRadius(quake.mag) * 2.2, 0.02);
+  const base = Math.max(markSize(quake.mag) * 2.2, 0.024);
 
   useFrame(({ clock, camera }) => {
     const m = ref.current;
@@ -352,7 +441,7 @@ function SelectionRing({ quake, depthScale }: { quake: Quake; depthScale: number
   );
 }
 
-function CameraRig({ focus, autoRotate }: { focus: FocusTarget; autoRotate: boolean }) {
+function CameraRig({ focus, zoom, autoRotate }: { focus: FocusTarget; zoom: { dir: 1 | -1; token: number }; autoRotate: boolean }) {
   const controls = useThree((s) => s.controls) as unknown as OrbitControlsImpl | null;
   const camera = useThree((s) => s.camera);
   const dest = useRef<Vector3 | null>(null);
@@ -361,6 +450,12 @@ function CameraRig({ focus, autoRotate }: { focus: FocusTarget; autoRotate: bool
     dest.current = latLonToVec3(focus.lat, focus.lon, focus.distance);
     if (controls) controls.target.set(0, 0, 0);
   }, [focus, controls]);
+
+  useEffect(() => {
+    if (zoom.token === 0) return;
+    const len = Math.min(8, Math.max(1.15, camera.position.length() * (zoom.dir > 0 ? 0.66 : 1.5)));
+    dest.current = camera.position.clone().setLength(len);
+  }, [zoom, camera]);
 
   useEffect(() => {
     if (!controls) return;
@@ -390,7 +485,8 @@ function CameraRig({ focus, autoRotate }: { focus: FocusTarget; autoRotate: bool
   return null;
 }
 
-export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selected, focus, layers, onSelect }: GlobeProps) {
+export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selected, focus, zoom, layers, onSelect }: GlobeProps) {
+  const earthRef = useRef<Mesh>(null);
   const initial = useMemo(() => latLonToVec3(focus.lat, focus.lon, focus.distance).toArray(), []); // eslint-disable-line react-hooks/exhaustive-deps
   const volumetric = layers.depthScale > 0;
   return (
@@ -409,10 +505,14 @@ export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selec
         quakes={quakes}
         depthScale={layers.depthScale}
         onSelect={onSelect}
+        meshRef={earthRef}
       />
+      <Headlight />
       {layers.atmosphere && <Atmosphere volumetric={volumetric} />}
       <PlateLines ring={layers.ring} plates={layers.plates} />
       <Quakes quakes={quakes} capacity={capacity} refTime={refTime} windowMs={windowMs} depthScale={layers.depthScale} />
+      <Pulses quakes={quakes} depthScale={layers.depthScale} />
+      <Labels quakes={quakes} earth={earthRef} depthScale={layers.depthScale} />
       <ClusterRings marks={clusterMarks} />
       {selected && <SelectionRing quake={selected} depthScale={layers.depthScale} />}
       <OrbitControls
@@ -423,10 +523,9 @@ export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selec
         maxDistance={9}
         rotateSpeed={0.55}
         zoomSpeed={0.7}
-        enablePan
-        screenSpacePanning
+        enablePan={false}
       />
-      <CameraRig focus={focus} autoRotate={layers.autoRotate && !selected} />
+      <CameraRig focus={focus} zoom={zoom} autoRotate={layers.autoRotate && !selected} />
     </Canvas>
   );
 }
