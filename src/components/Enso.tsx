@@ -156,9 +156,11 @@ interface Props {
   start: number;
   end: number;
   truncated: boolean;
+  /** carga un periodo largo (2000 → hoy) para poder comparar con ENSO */
+  onAnalyze: () => void;
 }
 
-export function EnsoSection({ index, setIndex, phase, setPhase, times, start, end, truncated }: Props) {
+export function EnsoSection({ index, setIndex, phase, setPhase, times, start, end, truncated, onAnalyze }: Props) {
   const points = useMemo(() => monthlySeries(times, start, end, index), [times, start, end, index]);
   const stats = useMemo(() => phaseStats(points), [points]);
   const last = lastMonthIdx(index);
@@ -199,9 +201,14 @@ export function EnsoSection({ index, setIndex, phase, setPhase, times, start, en
       {phase !== 'all' && <p className="note">Globo, lista y línea de tiempo muestran solo eventos de esa fase. Los meses sin dato del índice quedan fuera.</p>}
 
       {!enough ? (
-        <p className="note">
-          Para comparar con ENSO se necesitan al menos {MIN_MONTHS} meses completos; el rango actual tiene {points.length}. Elige un periodo personalizado más largo en Filtros.
-        </p>
+        <>
+          <p className="note">
+            Para comparar con ENSO se necesitan al menos {MIN_MONTHS} meses completos; el periodo actual tiene {points.length}.
+          </p>
+          <button className="ghost-btn" onClick={onAnalyze}>
+            Analizar 2000 → hoy
+          </button>
+        </>
       ) : (
         <>
           <SeriesPlot points={points} />

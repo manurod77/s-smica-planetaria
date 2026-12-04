@@ -482,6 +482,7 @@ export function App() {
           start={data.start}
           end={data.end}
           truncated={data.truncated}
+          onAnalyze={() => setFilters((f) => ({ ...f, preset: 'custom', customStart: '2000-01-01', customEnd: ymd(Date.now()), magMin: -2 }))}
         />
         <ClusterSection on={analysis.on} clusters={clusters} selectedId={clusterId} onSelect={selectCluster} now={now} />
         <CompareSection
