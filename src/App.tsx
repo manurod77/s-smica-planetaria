@@ -11,6 +11,8 @@ import { ClusterSection, CompareSection, type CompareMode } from './components/A
 import { SST_GRADIENT, SST_RANGE, SST_SOURCE, sstMonthFor } from './lib/sst';
 import { CAMERAS, type LiveCamera } from './data/cameras';
 import { CameraViewer, CamerasSection } from './components/Cameras';
+import { HazardCard } from './components/HazardCard';
+import { fetchHazards, type Hazard, type HazardType } from './lib/hazards';
 import { EnsoSection } from './components/Enso';
 import { PHASE_COLOR, PHASE_LABEL, ensoValue, phaseAt, phaseOfValue, phaseSegments, type EnsoIndex, type PhaseFilter } from './lib/enso';
 import { getRegion, REGIONS } from './lib/regions';
@@ -73,6 +75,9 @@ export function App() {
   const [analysis, setAnalysis] = useState<Analysis>({ on: false, epsKm: 50, epsHours: 48, minPts: 10 });
   const [clusterId, setClusterId] = useState<number | null>(null);
   const [camId, setCamId] = useState<string | null>(null);
+  const [hazardsAll, setHazardsAll] = useState<Hazard[]>([]);
+  const [hazardStatus, setHazardStatus] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle');
+  const [hazardId, setHazardId] = useState<string | null>(null);
   const [ensoIndex, setEnsoIndex] = useState<EnsoIndex>('roni');
   const [ensoPhase, setEnsoPhase] = useState<PhaseFilter>('all');
   const [compareMode, setCompareMode] = useState<CompareMode>('off');
@@ -98,6 +103,11 @@ export function App() {
     enso: false,
     sst: true,
     cameras: true,
+    tc: true,
+    fl: true,
+    dr: false,
+    vo: true,
+    wf: false,
     depthScale: 0,
   });
   const [focus, setFocus] = useState<FocusTarget>(() => {
@@ -391,8 +401,37 @@ export function App() {
   /** índice ENSO en el instante mostrado (cursor de la línea de tiempo o fin del periodo) */
   const ensoNow = ensoValue(refTime, ensoIndex);
   const sstNow = sstMonthFor(refTime);
+  const anyHazard = layers.tc || layers.fl || layers.dr || layers.vo || layers.wf;
+  const hazardStarted = useRef(false);
+  useEffect(() => {
+    if (!anyHazard || hazardStarted.current) return;
+    hazardStarted.current = true;
+    setHazardStatus('loading');
+    fetchHazards()
+      .then((h) => {
+        setHazardsAll(h);
+        setHazardStatus('ok');
+      })
+      .catch(() => setHazardStatus('error'));
+  }, [anyHazard]);
+  const hazardsShown = useMemo(() => {
+    const on: Record<HazardType, boolean> = { TC: layers.tc, FL: layers.fl, DR: layers.dr, VO: layers.vo, WF: layers.wf };
+    return hazardsAll.filter((h) => on[h.type]);
+  }, [hazardsAll, layers.tc, layers.fl, layers.dr, layers.vo, layers.wf]);
+  const hazardCounts = useMemo(() => {
+    const c: Record<HazardType, number> = { TC: 0, FL: 0, DR: 0, VO: 0, WF: 0 };
+    for (const h of hazardsAll) c[h.type]++;
+    return c;
+  }, [hazardsAll]);
+  const hazard = hazardsAll.find((h) => h.id === hazardId) ?? null;
+  const openHazard = (id: string) => {
+    setCamId(null);
+    setHazardId(id);
+    if (isNarrow()) setRightOpen(false);
+  };
   const camera = CAMERAS.find((c) => c.id === camId) ?? null;
   const openCamera = (id: string) => {
+    setHazardId(null);
     setCamId(id);
     if (isNarrow()) setRightOpen(false);
   };
@@ -417,6 +456,9 @@ export function App() {
           layers={layers}
           enso={ensoNow}
           sstMonth={sstNow.index}
+          hazards={hazardsShown}
+          hazardId={hazardId}
+          onHazard={openHazard}
           cams={CAMERAS}
           camId={camId}
           onCamera={openCamera}
@@ -468,6 +510,7 @@ export function App() {
         </button>
       )}
 
+      {hazard && <HazardCard hz={hazard} onClose={() => setHazardId(null)} />}
       {camera && <CameraViewer cam={camera} onClose={() => setCamId(null)} />}
 
       {layers.sst && (
@@ -524,6 +567,7 @@ export function App() {
         catalog={hasData ? { status: data.status, stats: data.stats } : null}
         analysis={analysis}
         setAnalysis={setAnalysis}
+        hazardInfo={{ status: hazardStatus, counts: hazardCounts }}
         onClose={() => setLeftOpen(false)}
       />
 

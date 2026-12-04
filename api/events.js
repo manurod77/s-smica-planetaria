@@ -1,6 +1,6 @@
 // GENERADO por scripts/build-api.mjs a partir de server/ — no editar a mano.
 
-// node_modules/@neondatabase/serverless/index.mjs
+// ../orbita-sismica/node_modules/@neondatabase/serverless/index.mjs
 var Ro = Object.create;
 var Ie = Object.defineProperty;
 var Lo = Object.getOwnPropertyDescriptor;

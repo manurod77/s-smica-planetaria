@@ -1,4 +1,4 @@
-# ÓRBITA SÍSMICA — Fases 1, 2 y 3 (parcial)
+# ÓRBITA APOCALÍPTICA — Fases 1, 2 y 3 (parcial)
 
 Observatorio geoespacial 3D de actividad sísmica global. Datos: USGS Earthquake Hazards Program (API FDSN, GeoJSON).
 Herramienta de exploración; no predice terremotos ni emite alertas oficiales.

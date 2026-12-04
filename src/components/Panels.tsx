@@ -5,6 +5,7 @@ import { PRESETS } from '../lib/usgs';
 import { DEPTH_RANGE, MAG_RANGE, depthColor, formatAgo, formatUtc } from '../lib/scales';
 import { formatLat, formatLon } from '../lib/geo';
 import { REGIONS } from '../lib/regions';
+import { HAZARD_LABEL, type HazardType } from '../lib/hazards';
 
 /* ───────────────────────── Barra superior ───────────────────────── */
 
@@ -52,8 +53,8 @@ export function TopBar({
           <circle cx="16" cy="16" r="2.2" fill="currentColor" />
         </svg>
         <div className="brand-text">
-          <span className="brand-name">ÓRBITA SÍSMICA</span>
-          <span className="brand-sub">Observatorio geoespacial</span>
+          <span className="brand-name">ÓRBITA APOCALÍPTICA</span>
+          <span className="brand-sub">Observatorio de crisis planetarias</span>
         </div>
       </div>
       <div className="topbar-spacer" />
@@ -116,6 +117,12 @@ export interface Layers {
   sst: boolean;
   /** marcadores de cámaras públicas en vivo */
   cameras: boolean;
+  /** desastres naturales activos (GDACS), uno por tipo */
+  tc: boolean;
+  fl: boolean;
+  dr: boolean;
+  vo: boolean;
+  wf: boolean;
   /** exageración vertical de profundidad; 0 = apagado */
   depthScale: number;
 }
@@ -165,6 +172,7 @@ export function LeftPanel({
   catalog,
   analysis,
   setAnalysis,
+  hazardInfo,
   onClose,
 }: {
   open: boolean;
@@ -180,6 +188,7 @@ export function LeftPanel({
   catalog: { status: Record<SourceKey, SourceStatus>; stats: MergeStats } | null;
   analysis: Analysis;
   setAnalysis: (a: Analysis) => void;
+  hazardInfo: { status: 'idle' | 'loading' | 'ok' | 'error'; counts: Record<HazardType, number> };
   onClose: () => void;
 }) {
   const today = new Date().toISOString().slice(0, 10);
@@ -332,15 +341,7 @@ export function LeftPanel({
       </section>
 
       <section>
-        <h3>Capas</h3>
-        <label className="check">
-          <input type="checkbox" checked={layers.borders} onChange={(e) => lay('borders', e.target.checked)} />
-          <span>Fronteras</span>
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={layers.graticule} onChange={(e) => lay('graticule', e.target.checked)} />
-          <span>Retícula geográfica</span>
-        </label>
+        <h3>Geofísica</h3>
         <label className="check">
           <input type="checkbox" checked={layers.plates} onChange={(e) => lay('plates', e.target.checked)} />
           <span>Límites de placas</span>
@@ -350,24 +351,66 @@ export function LeftPanel({
           <span>Cinturón de Fuego</span>
         </label>
         <label className="check">
-          <input type="checkbox" checked={layers.sst} onChange={(e) => lay('sst', e.target.checked)} />
-          <span>Temperatura del océano (anomalía)</span>
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={layers.cameras} onChange={(e) => lay('cameras', e.target.checked)} />
-          <span>Cámaras en vivo (volcanes)</span>
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={layers.enso} onChange={(e) => lay('enso', e.target.checked)} />
-          <span>Recuadro Niño 3.4</span>
-        </label>
-        <label className="check">
           <input type="checkbox" checked={layers.depthScale > 0} onChange={(e) => lay('depthScale', e.target.checked ? 2 : 0)} />
           <span>Profundidad volumétrica</span>
         </label>
         {layers.depthScale > 0 && (
           <Range label="Exageración vertical" value={layers.depthScale} min={1} max={5} step={0.5} unit="×" onChange={(v) => lay('depthScale', v)} />
         )}
+      </section>
+
+      <section>
+        <h3>Clima y desastres {hazardInfo.status === 'loading' && <span className="spinner" aria-label="Cargando" />}</h3>
+        <label className="check">
+          <input type="checkbox" checked={layers.sst} onChange={(e) => lay('sst', e.target.checked)} />
+          <span>Temperatura del océano (anomalía)</span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={layers.enso} onChange={(e) => lay('enso', e.target.checked)} />
+          <span>Recuadro Niño 3.4</span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={layers.tc} onChange={(e) => lay('tc', e.target.checked)} />
+          <span>{HAZARD_LABEL.TC}s <small className="muted">({hazardInfo.counts.TC})</small></span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={layers.fl} onChange={(e) => lay('fl', e.target.checked)} />
+          <span>{HAZARD_LABEL.FL}s <small className="muted">({hazardInfo.counts.FL})</small></span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={layers.vo} onChange={(e) => lay('vo', e.target.checked)} />
+          <span>{HAZARD_LABEL.VO}s <small className="muted">({hazardInfo.counts.VO})</small></span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={layers.dr} onChange={(e) => lay('dr', e.target.checked)} />
+          <span>{HAZARD_LABEL.DR}s <small className="muted">({hazardInfo.counts.DR})</small></span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={layers.wf} onChange={(e) => lay('wf', e.target.checked)} />
+          <span>{HAZARD_LABEL.WF}s <small className="muted">({hazardInfo.counts.WF})</small></span>
+        </label>
+        {hazardInfo.status === 'error' && <p className="hint">No se pudo consultar GDACS. Reintenta al recargar.</p>}
+        <p className="hint">Eventos de los últimos 30 días con el nivel de alerta publicado por GDACS (ONU / UE).</p>
+      </section>
+
+      <section>
+        <h3>Observación</h3>
+        <label className="check">
+          <input type="checkbox" checked={layers.cameras} onChange={(e) => lay('cameras', e.target.checked)} />
+          <span>Cámaras en vivo (volcanes)</span>
+        </label>
+      </section>
+
+      <section>
+        <h3>Mapa</h3>
+        <label className="check">
+          <input type="checkbox" checked={layers.borders} onChange={(e) => lay('borders', e.target.checked)} />
+          <span>Fronteras</span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={layers.graticule} onChange={(e) => lay('graticule', e.target.checked)} />
+          <span>Retícula geográfica</span>
+        </label>
         <label className="check">
           <input type="checkbox" checked={layers.atmosphere} onChange={(e) => lay('atmosphere', e.target.checked)} />
           <span>Atmósfera</span>
@@ -619,7 +662,7 @@ export function RightPanel({
 
       <p className="disclaimer">
         Fuentes: USGS Earthquake Hazards Program y EMSC (SeismicPortal). Los datos preliminares pueden ser revisados por las agencias sismológicas.
-        ÓRBITA SÍSMICA es una herramienta de exploración: no predice terremotos ni emite alertas oficiales.
+        ÓRBITA APOCALÍPTICA es una herramienta de exploración: no predice eventos ni emite alertas oficiales.
         Límites de placas: Bird (2003), modelo PB2002, vía fraxen/tectonicplates (ODC-By).
       </p>
     </aside>
