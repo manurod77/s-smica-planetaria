@@ -45,9 +45,9 @@ export function sstMonthFor(ms: number): { index: number; clamped: boolean; labe
 const STOPS: [number, [number, number, number]][] = [
   [-3, [29, 63, 168]],
   [-1.5, [59, 139, 224]],
-  [-0.5, [156, 199, 240]],
-  [0, [242, 242, 242]],
-  [0.5, [246, 197, 138]],
+  [-0.5, [96, 156, 214]],
+  [0, [122, 136, 152]],
+  [0.5, [222, 150, 104]],
   [1.5, [239, 107, 74]],
   [3, [161, 17, 31]],
 ];
@@ -157,7 +157,7 @@ export function buildSstTexture(grid: Int8Array, monthIndex: number, prev?: Canv
       img.data[o] = r;
       img.data[o + 1] = g;
       img.data[o + 2] = b;
-      img.data[o + 3] = Math.round(255 * Math.min(0.88, 0.3 + 0.6 * Math.min(1, Math.abs(a) / 1.5)) * Math.min(1, Math.abs(a) / 0.15 + 0.35));
+      img.data[o + 3] = 214; // opacidad uniforme: sin huecos donde la anomalía es ~0
     }
   }
   ctx.globalCompositeOperation = 'source-over';
