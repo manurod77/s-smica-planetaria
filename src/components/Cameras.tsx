@@ -1,10 +1,10 @@
+import { Fold } from './Fold';
 import { CAMERAS, type LiveCamera } from '../data/cameras';
 
 /** Lista de cámaras en el panel derecho. */
 export function CamerasSection({ activeId, onPick }: { activeId: string | null; onPick: (c: LiveCamera) => void }) {
   return (
-    <section className="cams">
-      <h3>Cámaras en vivo</h3>
+    <Fold title="Cámaras en vivo" className="cams">
       <ul className="cam-list">
         {CAMERAS.map((c) => (
           <li key={c.id}>
@@ -16,7 +16,7 @@ export function CamerasSection({ activeId, onPick }: { activeId: string | null; 
         ))}
       </ul>
       <p className="note">Transmisiones públicas de terceros: pueden estar fuera de línea. Ninguna cámara reemplaza los avisos oficiales.</p>
-    </section>
+    </Fold>
   );
 }
 

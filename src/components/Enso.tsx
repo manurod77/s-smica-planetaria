@@ -1,3 +1,4 @@
+import { Fold } from './Fold';
 import { useMemo } from 'react';
 import {
   ENSO_META,
@@ -173,8 +174,7 @@ export function EnsoSection({ index, setIndex, phase, setPhase, times, start, en
   const enough = points.length >= MIN_MONTHS;
 
   return (
-    <section className="enso">
-      <h3>El Niño · ENSO</h3>
+    <Fold title="El Niño · ENSO" className="enso">
       <div className="enso-now">
         <i style={{ background: PHASE_COLOR[lastPhase] }} />
         <span>
@@ -256,6 +256,6 @@ export function EnsoSection({ index, setIndex, phase, setPhase, times, start, en
         </a>
         . Los últimos valores son estimaciones.
       </p>
-    </section>
+    </Fold>
   );
 }

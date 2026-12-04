@@ -1,3 +1,4 @@
+import { Fold } from './Fold';
 import { useMemo, useState, type ReactNode } from 'react';
 import type { ConnectionState, Filters, PresetKey, Quake, SourceKey, SourceStatus } from '../lib/types';
 import type { MergeStats } from '../lib/catalog';
@@ -204,8 +205,7 @@ export function LeftPanel({
         </button>
       </div>
 
-      <section>
-        <h3>Periodo {loading && <span className="spinner" aria-label="Cargando" />}</h3>
+      <Fold title={<>Periodo {loading && <span className="spinner" aria-label="Cargando" />}</>} defaultOpen>
         <div className="seg">
           {(['24h', '7d', '30d', 'custom'] as PresetKey[]).map((k) => (
             <button key={k} className={filters.preset === k ? 'on' : ''} onClick={() => set('preset', k)}>
@@ -231,10 +231,9 @@ export function LeftPanel({
             : `Consulta con magnitud ≥ ${fetchInfo.minMag} (límite de 20 000 eventos por consulta del USGS).`}
         </p>
         {fetchInfo.truncated && <p className="note">Se alcanzó el límite: faltan los eventos más antiguos. Acorte el rango.</p>}
-      </section>
+      </Fold>
 
-      <section>
-        <h3>Fuentes</h3>
+      <Fold title="Fuentes">
         {(['USGS', 'EMSC'] as SourceKey[]).map((k) => (
           <label key={k} className="check">
             <input type="checkbox" checked={sources[k]} onChange={(e) => setSources({ ...sources, [k]: e.target.checked })} />
@@ -256,10 +255,9 @@ export function LeftPanel({
             ΔM ≤ 0.8). Los campos mostrados provienen de USGS cuando existe.
           </p>
         )}
-      </section>
+      </Fold>
 
-      <section>
-        <h3>Análisis espacial</h3>
+      <Fold title="Análisis espacial">
         <label className="check">
           <input type="checkbox" checked={analysis.on} onChange={(e) => setAnalysis({ ...analysis, on: e.target.checked })} />
           <span>Detectar agrupamientos</span>
@@ -272,10 +270,9 @@ export function LeftPanel({
             <p className="hint">Método descriptivo de agrupamiento espacio-temporal. No identifica causas ni anticipa eventos.</p>
           </>
         )}
-      </section>
+      </Fold>
 
-      <section>
-        <h3>Magnitud</h3>
+      <Fold title="Magnitud">
         <Range
           label="Mínima"
           value={filters.magMin}
@@ -292,10 +289,9 @@ export function LeftPanel({
           step={0.5}
           onChange={(v) => setFilters({ ...filters, magMax: v, magMin: Math.min(v, filters.magMin) })}
         />
-      </section>
+      </Fold>
 
-      <section>
-        <h3>Profundidad</h3>
+      <Fold title="Profundidad">
         <Range
           label="Mínima"
           value={filters.depthMin}
@@ -314,10 +310,9 @@ export function LeftPanel({
           unit=" km"
           onChange={(v) => setFilters({ ...filters, depthMax: v, depthMin: Math.min(v, filters.depthMin) })}
         />
-      </section>
+      </Fold>
 
-      <section>
-        <h3>Tipo de evento</h3>
+      <Fold title="Tipo de evento">
         <label className="select-wrap block">
           <span className="sr-only">Tipo de evento</span>
           <select value={filters.eventType} onChange={(e) => set('eventType', e.target.value)}>
@@ -329,19 +324,17 @@ export function LeftPanel({
             ))}
           </select>
         </label>
-      </section>
+      </Fold>
 
-      <section>
-        <h3>Cinturón de Fuego</h3>
+      <Fold title="Cinturón de Fuego">
         <label className="check">
           <input type="checkbox" checked={filters.nearRing} onChange={(e) => set('nearRing', e.target.checked)} />
           <span>Solo eventos a ≤ 300 km</span>
         </label>
         <p className="hint">Aproximación propia basada en límites de placas PB2002; no es una delimitación oficial.</p>
-      </section>
+      </Fold>
 
-      <section>
-        <h3>Geofísica</h3>
+      <Fold title="Geofísica">
         <label className="check">
           <input type="checkbox" checked={layers.plates} onChange={(e) => lay('plates', e.target.checked)} />
           <span>Límites de placas</span>
@@ -357,10 +350,9 @@ export function LeftPanel({
         {layers.depthScale > 0 && (
           <Range label="Exageración vertical" value={layers.depthScale} min={1} max={5} step={0.5} unit="×" onChange={(v) => lay('depthScale', v)} />
         )}
-      </section>
+      </Fold>
 
-      <section>
-        <h3>Clima y desastres {hazardInfo.status === 'loading' && <span className="spinner" aria-label="Cargando" />}</h3>
+      <Fold title={<>Clima y desastres {hazardInfo.status === 'loading' && <span className="spinner" aria-label="Cargando" />}</>} defaultOpen>
         <label className="check">
           <input type="checkbox" checked={layers.sst} onChange={(e) => lay('sst', e.target.checked)} />
           <span>Temperatura del océano (anomalía)</span>
@@ -391,18 +383,16 @@ export function LeftPanel({
         </label>
         {hazardInfo.status === 'error' && <p className="hint">No se pudo consultar GDACS. Reintenta al recargar.</p>}
         <p className="hint">Eventos de los últimos 30 días con el nivel de alerta publicado por GDACS (ONU / UE).</p>
-      </section>
+      </Fold>
 
-      <section>
-        <h3>Observación</h3>
+      <Fold title="Observación">
         <label className="check">
           <input type="checkbox" checked={layers.cameras} onChange={(e) => lay('cameras', e.target.checked)} />
           <span>Cámaras en vivo (volcanes)</span>
         </label>
-      </section>
+      </Fold>
 
-      <section>
-        <h3>Mapa</h3>
+      <Fold title="Mapa">
         <label className="check">
           <input type="checkbox" checked={layers.borders} onChange={(e) => lay('borders', e.target.checked)} />
           <span>Fronteras</span>
@@ -419,7 +409,7 @@ export function LeftPanel({
           <input type="checkbox" checked={layers.autoRotate} onChange={(e) => lay('autoRotate', e.target.checked)} />
           <span>Rotación automática</span>
         </label>
-      </section>
+      </Fold>
 
       <button
         className="ghost-btn"
@@ -509,8 +499,7 @@ function Stats({ quakes }: { quakes: Quake[] }) {
   }, [quakes]);
 
   return (
-    <section>
-      <h3>Estadísticas del periodo</h3>
+    <Fold title="Estadísticas del periodo">
       <div className="stats">
         <div>
           <span className="stat-v mono">{s.n.toLocaleString('es')}</span>
@@ -540,7 +529,7 @@ function Stats({ quakes }: { quakes: Quake[] }) {
           </div>
         ))}
       </div>
-    </section>
+    </Fold>
   );
 }
 
@@ -554,8 +543,7 @@ export interface RegionStat {
 
 function RegionStats({ rows, active, onRegion }: { rows: RegionStat[]; active: string; onRegion: (id: string) => void }) {
   return (
-    <section>
-      <h3>Por región</h3>
+    <Fold title="Por región">
       <table className="rtable">
         <thead>
           <tr>
@@ -577,7 +565,7 @@ function RegionStats({ rows, active, onRegion }: { rows: RegionStat[]; active: s
         </tbody>
       </table>
       <p className="hint">Cajas aproximadas que pueden solaparse. Respeta los filtros de periodo, magnitud, profundidad y tipo.</p>
-    </section>
+    </Fold>
   );
 }
 
