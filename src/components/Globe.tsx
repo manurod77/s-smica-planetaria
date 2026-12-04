@@ -26,6 +26,7 @@ import { buildEarthTexture } from '../lib/earthTexture';
 import { depthColor, magRadius, recencyBrightness } from '../lib/scales';
 import { buildLinePositions } from '../lib/tectonics';
 import { buildSstTexture, loadSst } from '../lib/sst';
+import type { LiveCamera } from '../data/cameras';
 import { PHASE_COLOR, PHASE_LABEL, phaseOfValue } from '../lib/enso';
 
 export interface FocusTarget {
@@ -46,6 +47,7 @@ export interface GlobeLayers {
   enso: boolean;
   /** mapa de calor de la anomalía de temperatura del mar */
   sst: boolean;
+  cameras: boolean;
   /** exageración vertical de la profundidad; 0 = marcadores en superficie */
   depthScale: number;
 }
@@ -75,6 +77,9 @@ interface GlobeProps {
   enso: number | null;
   /** índice del mes en la grilla de temperatura del mar */
   sstMonth: number;
+  cams: LiveCamera[];
+  camId: string | null;
+  onCamera: (id: string) => void;
   indexLabel: string;
   onSelect: (q: Quake | null) => void;
 }
@@ -532,6 +537,22 @@ function SeaTemp({ month }: { month: number }) {
   );
 }
 
+function CameraPins({ cams, activeId, earth, onPick }: { cams: LiveCamera[]; activeId: string | null; earth: React.RefObject<Mesh | null>; onPick: (id: string) => void }) {
+  return (
+    <>
+      {cams.map((c) => (
+        <Html key={c.id} position={latLonToVec3(c.lat, c.lon, 1.014)} occlude={[earth as React.RefObject<Object3D>]} zIndexRange={[7, 0]}>
+          <button type="button" className={`cam-pin${c.id === activeId ? ' on' : ''}`} onClick={() => onPick(c.id)} aria-label={`Cámara en vivo: ${c.name}`} title={c.name}>
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+              <path d="M4 7h10a2 2 0 0 1 2 2v1.5l4-2.5v8l-4-2.5V15a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" fill="currentColor" />
+            </svg>
+          </button>
+        </Html>
+      ))}
+    </>
+  );
+}
+
 /** Región Niño 3.4 (5°N–5°S, 170°W–120°W) coloreada por la fase del índice en el instante mostrado. */
 function EnsoOverlay({ value, label, earth }: { value: number; label: string; earth: React.RefObject<Mesh | null> }) {
   const phase = phaseOfValue(value)!;
@@ -593,7 +614,7 @@ function EnsoOverlay({ value, label, earth }: { value: number; label: string; ea
   );
 }
 
-export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selected, focus, zoom, layers, enso, sstMonth, indexLabel, onSelect }: GlobeProps) {
+export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selected, focus, zoom, layers, enso, sstMonth, cams, camId, onCamera, indexLabel, onSelect }: GlobeProps) {
   const earthRef = useRef<Mesh>(null);
   const initial = useMemo(() => latLonToVec3(focus.lat, focus.lon, focus.distance).toArray(), []); // eslint-disable-line react-hooks/exhaustive-deps
   const volumetric = layers.depthScale > 0;
@@ -617,6 +638,7 @@ export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selec
       />
       <Headlight />
       {layers.atmosphere && <Atmosphere volumetric={volumetric} />}
+      {layers.cameras && <CameraPins cams={cams} activeId={camId} earth={earthRef} onPick={onCamera} />}
       {layers.sst && <SeaTemp month={sstMonth} />}
       {layers.enso && enso !== null && <EnsoOverlay value={enso} label={indexLabel} earth={earthRef} />}
       <PlateLines ring={layers.ring} plates={layers.plates} />

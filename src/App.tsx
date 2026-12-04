@@ -9,6 +9,8 @@ import { findClusters, type Cluster } from './lib/cluster';
 import { metrics } from './lib/compare';
 import { ClusterSection, CompareSection, type CompareMode } from './components/Analysis';
 import { SST_GRADIENT, SST_RANGE, SST_SOURCE, sstMonthFor } from './lib/sst';
+import { CAMERAS, type LiveCamera } from './data/cameras';
+import { CameraViewer, CamerasSection } from './components/Cameras';
 import { EnsoSection } from './components/Enso';
 import { PHASE_COLOR, PHASE_LABEL, ensoValue, phaseAt, phaseOfValue, phaseSegments, type EnsoIndex, type PhaseFilter } from './lib/enso';
 import { getRegion, REGIONS } from './lib/regions';
@@ -70,6 +72,7 @@ export function App() {
   const [sources, setSources] = useState<Record<SourceKey, boolean>>({ USGS: true, EMSC: true });
   const [analysis, setAnalysis] = useState<Analysis>({ on: false, epsKm: 50, epsHours: 48, minPts: 10 });
   const [clusterId, setClusterId] = useState<number | null>(null);
+  const [camId, setCamId] = useState<string | null>(null);
   const [ensoIndex, setEnsoIndex] = useState<EnsoIndex>('roni');
   const [ensoPhase, setEnsoPhase] = useState<PhaseFilter>('all');
   const [compareMode, setCompareMode] = useState<CompareMode>('off');
@@ -94,6 +97,7 @@ export function App() {
     ring: true,
     enso: false,
     sst: true,
+    cameras: true,
     depthScale: 0,
   });
   const [focus, setFocus] = useState<FocusTarget>(() => {
@@ -387,6 +391,15 @@ export function App() {
   /** índice ENSO en el instante mostrado (cursor de la línea de tiempo o fin del periodo) */
   const ensoNow = ensoValue(refTime, ensoIndex);
   const sstNow = sstMonthFor(refTime);
+  const camera = CAMERAS.find((c) => c.id === camId) ?? null;
+  const openCamera = (id: string) => {
+    setCamId(id);
+    if (isNarrow()) setRightOpen(false);
+  };
+  const pickCamera = (c: LiveCamera) => {
+    flyTo(c.lat, c.lon, fit(3.2));
+    openCamera(c.id);
+  };
   const brightWindow = cursor !== null && trail === 'estela' ? span * TRAIL_FRACTION : span;
 
   return (
@@ -404,6 +417,9 @@ export function App() {
           layers={layers}
           enso={ensoNow}
           sstMonth={sstNow.index}
+          cams={CAMERAS}
+          camId={camId}
+          onCamera={openCamera}
           indexLabel={ensoIndex.toUpperCase()}
           onSelect={selectFromGlobe}
         />
@@ -451,6 +467,8 @@ export function App() {
           <small>ver en el globo</small>
         </button>
       )}
+
+      {camera && <CameraViewer cam={camera} onClose={() => setCamId(null)} />}
 
       {layers.sst && (
         <div className="sst-legend" aria-label="Escala de anomalía de temperatura del mar">
@@ -536,6 +554,7 @@ export function App() {
           }}
           onAnalyze={() => setFilters((f) => ({ ...f, preset: 'custom', customStart: '2000-01-01', customEnd: ymd(Date.now()), magMin: -2 }))}
         />
+        <CamerasSection activeId={camId} onPick={pickCamera} />
         <ClusterSection on={analysis.on} clusters={clusters} selectedId={clusterId} onSelect={selectCluster} now={now} />
         <CompareSection
           mode={compareMode}

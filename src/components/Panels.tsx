@@ -114,6 +114,8 @@ export interface Layers {
   enso: boolean;
   /** mapa de calor de la anomalía de temperatura del mar */
   sst: boolean;
+  /** marcadores de cámaras públicas en vivo */
+  cameras: boolean;
   /** exageración vertical de profundidad; 0 = apagado */
   depthScale: number;
 }
@@ -350,6 +352,10 @@ export function LeftPanel({
         <label className="check">
           <input type="checkbox" checked={layers.sst} onChange={(e) => lay('sst', e.target.checked)} />
           <span>Temperatura del océano (anomalía)</span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={layers.cameras} onChange={(e) => lay('cameras', e.target.checked)} />
+          <span>Cámaras en vivo (volcanes)</span>
         </label>
         <label className="check">
           <input type="checkbox" checked={layers.enso} onChange={(e) => lay('enso', e.target.checked)} />
