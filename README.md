@@ -90,3 +90,9 @@ Base PostgreSQL gratuita en **Neon** (plan Free: sin tarjeta; 1 GB por proyecto,
 - Series mensuales **RONI** y **ONI** de NOAA CPC (1950–oct 2026) incluidas en `src/data/enso.json`; fase por umbral de ±0,5 °C. Se actualizan a mano cada mes.
 - Franja de fase bajo la línea de tiempo, filtro por fase (afecta globo, lista y línea de tiempo) y, con ≥ 36 meses completos, conteo mensual de sismos contra el índice, mediana por fase y correlación de Spearman según desfase (±24 meses) con banda aproximada al 95 %.
 - Es una herramienta exploratoria: no hay un mecanismo causal establecido entre ENSO y los sismos, y la capa no predice sismos.
+
+### Temperatura del océano (mapa de calor)
+
+- Anomalía mensual de temperatura superficial del mar, **NOAA NCEI ERSSTv5** (rejilla de 2°, ene 1982 → oct 2026), obtenida de ERDDAP y guardada en `public/sst/ssta.bin` (Int8, 0,1 °C). Se pinta sobre el océano del globo y cambia con el cursor de la línea de tiempo.
+- Verificación: el Niño 3.4 calculado con esta rejilla coincide con el ONI de NOAA (correlación 0,99, 1982–2026).
+- Para actualizar: volver a descargar `ssta` de `nceiErsstv5` y regenerar el binario junto con `src/data/sstMeta.json`.

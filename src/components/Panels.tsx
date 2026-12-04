@@ -112,6 +112,8 @@ export interface Layers {
   ring: boolean;
   /** región Niño 3.4 coloreada por la fase ENSO */
   enso: boolean;
+  /** mapa de calor de la anomalía de temperatura del mar */
+  sst: boolean;
   /** exageración vertical de profundidad; 0 = apagado */
   depthScale: number;
 }
@@ -346,8 +348,12 @@ export function LeftPanel({
           <span>Cinturón de Fuego</span>
         </label>
         <label className="check">
+          <input type="checkbox" checked={layers.sst} onChange={(e) => lay('sst', e.target.checked)} />
+          <span>Temperatura del océano (anomalía)</span>
+        </label>
+        <label className="check">
           <input type="checkbox" checked={layers.enso} onChange={(e) => lay('enso', e.target.checked)} />
-          <span>El Niño (región Niño 3.4)</span>
+          <span>Recuadro Niño 3.4</span>
         </label>
         <label className="check">
           <input type="checkbox" checked={layers.depthScale > 0} onChange={(e) => lay('depthScale', e.target.checked ? 2 : 0)} />

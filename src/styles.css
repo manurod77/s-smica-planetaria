@@ -1048,3 +1048,45 @@ input[type='range'] {
   color: var(--accent);
   font-size: 10.5px;
 }
+.sst-legend {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--bottom-h) + 14px);
+  z-index: 11;
+  width: min(300px, 86vw);
+  padding: 8px 10px;
+  background: rgba(3, 6, 10, 0.78);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.sst-title {
+  font-size: 10.5px;
+  color: var(--text);
+  margin-bottom: 5px;
+}
+.sst-bar {
+  height: 8px;
+  border-radius: 1px;
+}
+.sst-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.sst-src {
+  font-size: 9.5px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+@media (max-width: 820px) {
+  .sst-legend {
+    left: 10px;
+    transform: none;
+    width: min(210px, 50vw);
+    bottom: calc(var(--bottom-h) + 10px);
+  }
+}

@@ -8,6 +8,7 @@ import { fetchHistory, probeHistory, type HistoryInfo } from './lib/history';
 import { findClusters, type Cluster } from './lib/cluster';
 import { metrics } from './lib/compare';
 import { ClusterSection, CompareSection, type CompareMode } from './components/Analysis';
+import { SST_GRADIENT, SST_RANGE, SST_SOURCE, sstMonthFor } from './lib/sst';
 import { EnsoSection } from './components/Enso';
 import { PHASE_COLOR, PHASE_LABEL, ensoValue, phaseAt, phaseOfValue, phaseSegments, type EnsoIndex, type PhaseFilter } from './lib/enso';
 import { getRegion, REGIONS } from './lib/regions';
@@ -91,7 +92,8 @@ export function App() {
     autoRotate: false,
     plates: true,
     ring: true,
-    enso: true,
+    enso: false,
+    sst: true,
     depthScale: 0,
   });
   const [focus, setFocus] = useState<FocusTarget>(() => {
@@ -384,6 +386,7 @@ export function App() {
   const refTime = cursor ?? data.end;
   /** índice ENSO en el instante mostrado (cursor de la línea de tiempo o fin del periodo) */
   const ensoNow = ensoValue(refTime, ensoIndex);
+  const sstNow = sstMonthFor(refTime);
   const brightWindow = cursor !== null && trail === 'estela' ? span * TRAIL_FRACTION : span;
 
   return (
@@ -400,6 +403,7 @@ export function App() {
           zoom={zoom}
           layers={layers}
           enso={ensoNow}
+          sstMonth={sstNow.index}
           indexLabel={ensoIndex.toUpperCase()}
           onSelect={selectFromGlobe}
         />
@@ -426,7 +430,7 @@ export function App() {
         </button>
       </div>
 
-      {layers.enso && ensoNow !== null && (
+      {ensoNow !== null && (
         <button
           type="button"
           className="enso-badge"
@@ -446,6 +450,22 @@ export function App() {
           </span>
           <small>ver en el globo</small>
         </button>
+      )}
+
+      {layers.sst && (
+        <div className="sst-legend" aria-label="Escala de anomalía de temperatura del mar">
+          <div className="sst-title">Temperatura del océano · anomalía</div>
+          <div className="sst-bar" style={{ background: SST_GRADIENT }} />
+          <div className="sst-ticks mono">
+            <span>−{SST_RANGE} °C</span>
+            <span>0</span>
+            <span>+{SST_RANGE} °C</span>
+          </div>
+          <div className="sst-src">
+            {sstNow.label}
+            {sstNow.clamped ? ' (último mes con dato)' : ''} · {SST_SOURCE}
+          </div>
+        </div>
       )}
 
       {navHint && (

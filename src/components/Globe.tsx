@@ -25,6 +25,7 @@ import { GLOBE_RADIUS, latLonToVec3 } from '../lib/geo';
 import { buildEarthTexture } from '../lib/earthTexture';
 import { depthColor, magRadius, recencyBrightness } from '../lib/scales';
 import { buildLinePositions } from '../lib/tectonics';
+import { buildSstTexture, loadSst } from '../lib/sst';
 import { PHASE_COLOR, PHASE_LABEL, phaseOfValue } from '../lib/enso';
 
 export interface FocusTarget {
@@ -43,6 +44,8 @@ export interface GlobeLayers {
   plates: boolean;
   ring: boolean;
   enso: boolean;
+  /** mapa de calor de la anomalía de temperatura del mar */
+  sst: boolean;
   /** exageración vertical de la profundidad; 0 = marcadores en superficie */
   depthScale: number;
 }
@@ -70,6 +73,8 @@ interface GlobeProps {
   layers: GlobeLayers;
   /** valor del índice ENSO en el instante mostrado; null = sin dato */
   enso: number | null;
+  /** índice del mes en la grilla de temperatura del mar */
+  sstMonth: number;
   indexLabel: string;
   onSelect: (q: Quake | null) => void;
 }
@@ -493,6 +498,40 @@ function CameraRig({ focus, zoom, autoRotate }: { focus: FocusTarget; zoom: { di
   return null;
 }
 
+/** Mapa de calor de la anomalía de temperatura superficial del mar del mes indicado. */
+function SeaTemp({ month }: { month: number }) {
+  const grid = useRef<Int8Array | null>(null);
+  const tex = useRef<CanvasTexture | null>(null);
+  const matRef = useRef<MeshBasicMaterial>(null);
+  const apply = useCallback(() => {
+    if (!grid.current || !matRef.current) return;
+    tex.current = buildSstTexture(grid.current, month, tex.current ?? undefined);
+    if (matRef.current.map !== tex.current) {
+      matRef.current.map = tex.current;
+      matRef.current.needsUpdate = true;
+    }
+  }, [month]);
+  useEffect(() => {
+    let alive = true;
+    loadSst()
+      .then((g) => {
+        if (!alive) return;
+        grid.current = g;
+        apply();
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [apply]);
+  return (
+    <mesh renderOrder={1}>
+      <sphereGeometry args={[GLOBE_RADIUS * 1.0014, 128, 64]} />
+      <meshBasicMaterial ref={matRef} transparent depthWrite={false} toneMapped={false} />
+    </mesh>
+  );
+}
+
 /** Región Niño 3.4 (5°N–5°S, 170°W–120°W) coloreada por la fase del índice en el instante mostrado. */
 function EnsoOverlay({ value, label, earth }: { value: number; label: string; earth: React.RefObject<Mesh | null> }) {
   const phase = phaseOfValue(value)!;
@@ -554,7 +593,7 @@ function EnsoOverlay({ value, label, earth }: { value: number; label: string; ea
   );
 }
 
-export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selected, focus, zoom, layers, enso, indexLabel, onSelect }: GlobeProps) {
+export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selected, focus, zoom, layers, enso, sstMonth, indexLabel, onSelect }: GlobeProps) {
   const earthRef = useRef<Mesh>(null);
   const initial = useMemo(() => latLonToVec3(focus.lat, focus.lon, focus.distance).toArray(), []); // eslint-disable-line react-hooks/exhaustive-deps
   const volumetric = layers.depthScale > 0;
@@ -578,6 +617,7 @@ export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selec
       />
       <Headlight />
       {layers.atmosphere && <Atmosphere volumetric={volumetric} />}
+      {layers.sst && <SeaTemp month={sstMonth} />}
       {layers.enso && enso !== null && <EnsoOverlay value={enso} label={indexLabel} earth={earthRef} />}
       <PlateLines ring={layers.ring} plates={layers.plates} />
       <Quakes quakes={quakes} capacity={capacity} refTime={refTime} windowMs={windowMs} depthScale={layers.depthScale} />
