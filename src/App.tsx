@@ -9,7 +9,7 @@ import { findClusters, type Cluster } from './lib/cluster';
 import { metrics } from './lib/compare';
 import { ClusterSection, CompareSection, type CompareMode } from './components/Analysis';
 import { EnsoSection } from './components/Enso';
-import { ensoValue, phaseAt, phaseSegments, type EnsoIndex, type PhaseFilter } from './lib/enso';
+import { PHASE_COLOR, PHASE_LABEL, ensoValue, phaseAt, phaseOfValue, phaseSegments, type EnsoIndex, type PhaseFilter } from './lib/enso';
 import { getRegion, REGIONS } from './lib/regions';
 import { inBBox } from './lib/geo';
 import { nearRing } from './lib/tectonics';
@@ -425,6 +425,28 @@ export function App() {
           ⟳
         </button>
       </div>
+
+      {layers.enso && ensoNow !== null && (
+        <button
+          type="button"
+          className="enso-badge"
+          onClick={() => {
+            flyTo(0, -145, fit(4.3));
+            if (isNarrow()) {
+              setLeftOpen(false);
+              setRightOpen(false);
+            }
+          }}
+          style={{ borderColor: PHASE_COLOR[phaseOfValue(ensoNow)!] }}
+        >
+          <i style={{ background: PHASE_COLOR[phaseOfValue(ensoNow)!] }} />
+          <span>
+            {PHASE_LABEL[phaseOfValue(ensoNow)!]} · {ensoNow > 0 ? '+' : ''}
+            {ensoNow.toFixed(1)} °C
+          </span>
+          <small>ver en el globo</small>
+        </button>
+      )}
 
       {navHint && (
         <div className="nav-hint" onClick={() => setNavHint(false)}>

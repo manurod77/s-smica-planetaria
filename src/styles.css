@@ -1021,3 +1021,30 @@ input[type='range'] {
   border: 1px solid;
   border-radius: 2px;
 }
+.enso-badge {
+  position: absolute;
+  top: calc(var(--top-h) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  font: 500 12px var(--sans);
+  color: var(--text);
+  background: rgba(3, 6, 10, 0.82);
+  border: 1px solid;
+  border-radius: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.enso-badge i {
+  width: 9px;
+  height: 9px;
+  border-radius: 1px;
+}
+.enso-badge small {
+  color: var(--accent);
+  font-size: 10.5px;
+}
