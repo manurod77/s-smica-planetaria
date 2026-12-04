@@ -80,14 +80,26 @@ function getLandMask(): HTMLCanvasElement {
   const topo = landTopo as unknown as Topology;
   const land = feature(topo, topo.objects.land as GeometryCollection) as Feature<Polygon | MultiPolygon> | FeatureCollection<Polygon | MultiPolygon>;
   const feats = 'features' in land ? land.features : [land];
+  // Los anillos que cruzan el antimeridiano (Fiyi, Chukotka, Antártida) se desenvuelven en longitud
+  // y se dibujan también desplazados ±360°, para no dejar una raya horizontal sobre todo el mapa.
   const ring = (r: number[][]) => {
-    r.forEach(([lon, lat], i) => {
-      const x = ((lon + 180) / 360) * W;
-      const y = ((90 - lat) / 180) * H;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+    let prev = r[0][0];
+    let off = 0;
+    const pts = r.map(([lon, lat]) => {
+      if (lon - prev > 180) off -= 360;
+      else if (lon - prev < -180) off += 360;
+      prev = lon;
+      return [lon + off, lat] as const;
     });
-    ctx.closePath();
+    for (const shift of [-360, 0, 360]) {
+      pts.forEach(([lon, lat], i) => {
+        const x = ((lon + shift + 180) / 360) * W;
+        const y = ((90 - lat) / 180) * H;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+    }
   };
   ctx.beginPath();
   for (const f of feats) {
