@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { TrailMode } from '../lib/types';
+import { PHASE_COLOR, PHASE_LABEL, type PhaseSegment } from '../lib/enso';
 import { DEPTH_LEGEND, depthColor, formatUtc } from '../lib/scales';
 
 const BINS = 96;
@@ -15,6 +16,9 @@ interface Props {
   playing: boolean;
   speed: number;
   trail: TrailMode;
+  /** tramos de fase ENSO que cubren el periodo */
+  ensoSegs: PhaseSegment[];
+  ensoLabel: string;
   shown: number;
   total: number;
   onCursor: (c: number | null) => void;
@@ -28,7 +32,7 @@ function formatShort(ms: number, spanMs: number): string {
   return spanMs > 3 * 86400000 ? s.slice(0, 10) : s.slice(5, 16) + ' UTC';
 }
 
-export function BottomBar({ start, end, times, cursor, playing, speed, trail, shown, total, onCursor, onPlay, onSpeed, onTrail }: Props) {
+export function BottomBar({ start, end, times, cursor, playing, speed, trail, ensoSegs, ensoLabel, shown, total, onCursor, onPlay, onSpeed, onTrail }: Props) {
   const span = Math.max(1, end - start);
   const bins = useMemo(() => {
     const arr = new Array(BINS).fill(0) as number[];
@@ -98,6 +102,15 @@ export function BottomBar({ start, end, times, cursor, playing, speed, trail, sh
               onCursor(f >= 0.999 ? null : start + f * span);
             }}
           />
+          <div className="tl-enso" aria-label={`Fase ENSO (${ensoLabel})`}>
+            {ensoSegs.map((g) => (
+              <i
+                key={g.from}
+                style={{ left: `${((g.from - start) / span) * 100}%`, width: `${((g.to - g.from) / span) * 100}%`, background: PHASE_COLOR[g.phase] }}
+                title={`${PHASE_LABEL[g.phase]} · ${ensoLabel} ${g.value > 0 ? '+' : ''}${g.value.toFixed(1)} °C`}
+              />
+            ))}
+          </div>
           <div className="tl-axis mono">
             <span>{formatShort(start, span)}</span>
             <span className="tl-now">{cursor === null ? 'Todo el periodo' : formatShort(cursor, span)}</span>
@@ -120,6 +133,15 @@ export function BottomBar({ start, end, times, cursor, playing, speed, trail, sh
           <span className="muted">magnitud</span>
           <span className="legend-title">Brillo</span>
           <span className="muted">recencia</span>
+        </div>
+        <div className="legend hide-mobile">
+          <span className="legend-title">ENSO</span>
+          {(['nino', 'nina', 'neutro'] as const).map((p) => (
+            <span key={p} className="legend-item">
+              <i style={{ background: PHASE_COLOR[p] }} />
+              {PHASE_LABEL[p]}
+            </span>
+          ))}
         </div>
       </div>
     </footer>

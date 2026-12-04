@@ -83,3 +83,10 @@ Base PostgreSQL gratuita en **Neon** (plan Free: sin tarjeta; 1 GB por proyecto,
 - El catálogo del USGS para años antiguos solo contiene eventos de magnitud moderada a alta; que un periodo antiguo muestre pocos eventos no significa que hubo poca actividad.
 - La proximidad al Cinturón de Fuego describe ubicación, no predice sismos.
 - La base histórica solo contiene lo que se haya ingerido; por debajo del umbral de magnitud de cada ingesta puede estar incompleta (`minMagIngested`).
+
+
+## Capa ENSO (El Niño · La Niña)
+
+- Series mensuales **RONI** y **ONI** de NOAA CPC (1950–oct 2026) incluidas en `src/data/enso.json`; fase por umbral de ±0,5 °C. Se actualizan a mano cada mes.
+- Franja de fase bajo la línea de tiempo, filtro por fase (afecta globo, lista y línea de tiempo) y, con ≥ 36 meses completos, conteo mensual de sismos contra el índice, mediana por fase y correlación de Spearman según desfase (±24 meses) con banda aproximada al 95 %.
+- Es una herramienta exploratoria: no hay un mecanismo causal establecido entre ENSO y los sismos, y la capa no predice sismos.

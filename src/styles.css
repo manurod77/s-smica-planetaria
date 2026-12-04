@@ -924,3 +924,90 @@ input[type='range'] {
     height: 46px;
   }
 }
+
+/* ── Capa ENSO ── */
+.tl-enso {
+  position: relative;
+  height: 5px;
+  margin-top: 1px;
+  background: rgba(130, 170, 210, 0.08);
+}
+.tl-enso i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  opacity: 0.9;
+}
+.enso-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+.enso-now i,
+.enso-table i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 1px;
+  margin-right: 6px;
+  flex: none;
+}
+.enso .row-label {
+  margin: 8px 0 4px;
+  font-size: 10.5px;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+.enso-phase {
+  flex-wrap: wrap;
+}
+.enso .note {
+  margin: 6px 0;
+  color: var(--muted);
+}
+.enso .note.warn {
+  color: var(--warn);
+}
+.enso .note.caveat {
+  border-left: 2px solid var(--accent);
+  padding-left: 8px;
+  color: var(--text);
+}
+.enso a {
+  color: var(--accent);
+}
+.enso-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 11px;
+}
+.enso-table th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--muted);
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.enso-table td {
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.enso-kv {
+  margin: 4px 0;
+}
+.enso-kv > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 11px;
+}
+.enso-kv dt {
+  color: var(--muted);
+}
+.enso-kv dd {
+  margin: 0;
+}

@@ -8,6 +8,8 @@ import { fetchHistory, probeHistory, type HistoryInfo } from './lib/history';
 import { findClusters, type Cluster } from './lib/cluster';
 import { metrics } from './lib/compare';
 import { ClusterSection, CompareSection, type CompareMode } from './components/Analysis';
+import { EnsoSection } from './components/Enso';
+import { phaseAt, phaseSegments, type EnsoIndex, type PhaseFilter } from './lib/enso';
 import { getRegion, REGIONS } from './lib/regions';
 import { inBBox } from './lib/geo';
 import { nearRing } from './lib/tectonics';
@@ -67,6 +69,8 @@ export function App() {
   const [sources, setSources] = useState<Record<SourceKey, boolean>>({ USGS: true, EMSC: true });
   const [analysis, setAnalysis] = useState<Analysis>({ on: false, epsKm: 50, epsHours: 48, minPts: 10 });
   const [clusterId, setClusterId] = useState<number | null>(null);
+  const [ensoIndex, setEnsoIndex] = useState<EnsoIndex>('roni');
+  const [ensoPhase, setEnsoPhase] = useState<PhaseFilter>('all');
   const [compareMode, setCompareMode] = useState<CompareMode>('off');
   const [regionA, setRegionA] = useState('sudamerica');
   const [regionB, setRegionB] = useState('asia');
@@ -222,8 +226,8 @@ export function App() {
 
   const eventTypes = useMemo(() => Array.from(new Set(data.items.map((q) => q.type))).sort(), [data.items]);
 
-  /** Eventos que pasan magnitud, profundidad, tipo y Cinturón de Fuego (sin recorte regional ni temporal). */
-  const passes = useCallback(
+  /** Eventos que pasan magnitud, profundidad, tipo y Cinturón de Fuego (sin fase ENSO, recorte regional ni temporal). */
+  const passesBase = useCallback(
     (q: Quake) =>
       ((sources.USGS && hasSource(q, 'USGS')) || (sources.EMSC && hasSource(q, 'EMSC'))) &&
       q.mag >= filters.magMin &&
@@ -233,6 +237,11 @@ export function App() {
       (filters.eventType === 'all' || q.type === filters.eventType) &&
       (!filters.nearRing || nearRing(q.lat, q.lon)),
     [sources, filters.magMin, filters.magMax, filters.depthMin, filters.depthMax, filters.eventType, filters.nearRing],
+  );
+  /** Igual que passesBase y además la fase ENSO elegida (si hay una). */
+  const passes = useCallback(
+    (q: Quake) => passesBase(q) && (ensoPhase === 'all' || phaseAt(q.time, ensoIndex) === ensoPhase),
+    [passesBase, ensoPhase, ensoIndex],
   );
 
   const common = useMemo(() => data.items.filter(passes), [data.items, passes]);
@@ -277,6 +286,13 @@ export function App() {
     },
     [],
   );
+  /** Instantes de los eventos para el análisis ENSO: todos los filtros salvo la fase. */
+  const ensoTimes = useMemo(() => {
+    const rp = regionPass(filters.region);
+    return data.items.filter((q) => passesBase(q) && rp(q)).map((q) => q.time);
+  }, [data.items, passesBase, regionPass, filters.region]);
+  const ensoSegs = useMemo(() => phaseSegments(data.start, data.end, ensoIndex), [data.start, data.end, ensoIndex]);
+
   const compareData = useMemo(() => {
     if (compareMode === 'previous') {
       const rp = regionPass(filters.region);
@@ -457,6 +473,16 @@ export function App() {
         onSelect={selectFromList}
         onClose={() => setRightOpen(false)}
       >
+        <EnsoSection
+          index={ensoIndex}
+          setIndex={setEnsoIndex}
+          phase={ensoPhase}
+          setPhase={setEnsoPhase}
+          times={ensoTimes}
+          start={data.start}
+          end={data.end}
+          truncated={data.truncated}
+        />
         <ClusterSection on={analysis.on} clusters={clusters} selectedId={clusterId} onSelect={selectCluster} now={now} />
         <CompareSection
           mode={compareMode}
@@ -481,6 +507,8 @@ export function App() {
         playing={playing}
         speed={speed}
         trail={trail}
+        ensoSegs={ensoSegs}
+        ensoLabel={ensoIndex.toUpperCase()}
         shown={visible.length}
         total={data.items.length}
         onCursor={(c) => {
