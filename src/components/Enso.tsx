@@ -158,9 +158,11 @@ interface Props {
   truncated: boolean;
   /** carga un periodo largo (2000 → hoy) para poder comparar con ENSO */
   onAnalyze: () => void;
+  /** centra el globo en el Pacífico ecuatorial */
+  onFocus: () => void;
 }
 
-export function EnsoSection({ index, setIndex, phase, setPhase, times, start, end, truncated, onAnalyze }: Props) {
+export function EnsoSection({ index, setIndex, phase, setPhase, times, start, end, truncated, onAnalyze, onFocus }: Props) {
   const points = useMemo(() => monthlySeries(times, start, end, index), [times, start, end, index]);
   const stats = useMemo(() => phaseStats(points), [points]);
   const last = lastMonthIdx(index);
@@ -179,6 +181,10 @@ export function EnsoSection({ index, setIndex, phase, setPhase, times, start, en
           Último dato ({ym}): <b>{PHASE_LABEL[lastPhase]}</b> · <span className="mono">{lastV > 0 ? '+' : ''}{lastV.toFixed(1)} °C</span>
         </span>
       </div>
+
+      <button className="ghost-btn" onClick={onFocus}>
+        Ver Niño 3.4 en el globo
+      </button>
 
       <div className="row-label">Índice</div>
       <div className="seg small" role="group" aria-label="Índice ENSO">

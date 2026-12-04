@@ -9,7 +9,7 @@ import { findClusters, type Cluster } from './lib/cluster';
 import { metrics } from './lib/compare';
 import { ClusterSection, CompareSection, type CompareMode } from './components/Analysis';
 import { EnsoSection } from './components/Enso';
-import { phaseAt, phaseSegments, type EnsoIndex, type PhaseFilter } from './lib/enso';
+import { ensoValue, phaseAt, phaseSegments, type EnsoIndex, type PhaseFilter } from './lib/enso';
 import { getRegion, REGIONS } from './lib/regions';
 import { inBBox } from './lib/geo';
 import { nearRing } from './lib/tectonics';
@@ -91,6 +91,7 @@ export function App() {
     autoRotate: false,
     plates: true,
     ring: true,
+    enso: true,
     depthScale: 0,
   });
   const [focus, setFocus] = useState<FocusTarget>(() => {
@@ -381,6 +382,8 @@ export function App() {
   };
 
   const refTime = cursor ?? data.end;
+  /** índice ENSO en el instante mostrado (cursor de la línea de tiempo o fin del periodo) */
+  const ensoNow = ensoValue(refTime, ensoIndex);
   const brightWindow = cursor !== null && trail === 'estela' ? span * TRAIL_FRACTION : span;
 
   return (
@@ -396,6 +399,8 @@ export function App() {
           focus={focus}
           zoom={zoom}
           layers={layers}
+          enso={ensoNow}
+          indexLabel={ensoIndex.toUpperCase()}
           onSelect={selectFromGlobe}
         />
       </div>
@@ -482,6 +487,11 @@ export function App() {
           start={data.start}
           end={data.end}
           truncated={data.truncated}
+          onFocus={() => {
+            setLayers((l) => ({ ...l, enso: true }));
+            flyTo(0, -145, fit(4.3));
+            if (isNarrow()) setRightOpen(false);
+          }}
           onAnalyze={() => setFilters((f) => ({ ...f, preset: 'custom', customStart: '2000-01-01', customEnd: ymd(Date.now()), magMin: -2 }))}
         />
         <ClusterSection on={analysis.on} clusters={clusters} selectedId={clusterId} onSelect={selectCluster} now={now} />

@@ -12,6 +12,9 @@ import {
   Mesh,
   Object3D,
   PerspectiveCamera,
+  CanvasTexture,
+  DoubleSide,
+  MeshBasicMaterial,
   Quaternion,
   ShaderMaterial,
   Vector3,
@@ -22,6 +25,7 @@ import { GLOBE_RADIUS, latLonToVec3 } from '../lib/geo';
 import { buildEarthTexture } from '../lib/earthTexture';
 import { depthColor, magRadius, recencyBrightness } from '../lib/scales';
 import { buildLinePositions } from '../lib/tectonics';
+import { PHASE_COLOR, PHASE_LABEL, phaseOfValue } from '../lib/enso';
 
 export interface FocusTarget {
   lat: number;
@@ -38,6 +42,7 @@ export interface GlobeLayers {
   autoRotate: boolean;
   plates: boolean;
   ring: boolean;
+  enso: boolean;
   /** exageración vertical de la profundidad; 0 = marcadores en superficie */
   depthScale: number;
 }
@@ -63,6 +68,9 @@ interface GlobeProps {
   /** solicitud de acercar/alejar desde los botones; `token` cambia en cada pulsación */
   zoom: { dir: 1 | -1; token: number };
   layers: GlobeLayers;
+  /** valor del índice ENSO en el instante mostrado; null = sin dato */
+  enso: number | null;
+  indexLabel: string;
   onSelect: (q: Quake | null) => void;
 }
 
@@ -485,7 +493,68 @@ function CameraRig({ focus, zoom, autoRotate }: { focus: FocusTarget; zoom: { di
   return null;
 }
 
-export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selected, focus, zoom, layers, onSelect }: GlobeProps) {
+/** Región Niño 3.4 (5°N–5°S, 170°W–120°W) coloreada por la fase del índice en el instante mostrado. */
+function EnsoOverlay({ value, label, earth }: { value: number; label: string; earth: React.RefObject<Mesh | null> }) {
+  const phase = phaseOfValue(value)!;
+  const geo = useMemo(() => {
+    const nLat = 10;
+    const nLon = 50;
+    const pos: number[] = [];
+    const uv: number[] = [];
+    const idx: number[] = [];
+    for (let i = 0; i <= nLat; i++)
+      for (let j = 0; j <= nLon; j++) {
+        const v = new Vector3();
+        latLonToVec3(5 - (10 * i) / nLat, -170 + (50 * j) / nLon, 1.006, v);
+        pos.push(v.x, v.y, v.z);
+        uv.push(j / nLon, 1 - i / nLat);
+      }
+    for (let i = 0; i < nLat; i++)
+      for (let j = 0; j < nLon; j++) {
+        const a = i * (nLon + 1) + j;
+        idx.push(a, a + nLon + 1, a + 1, a + 1, a + nLon + 1, a + nLon + 2);
+      }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+    g.setIndex(idx);
+    return g;
+  }, []);
+  const tex = useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const x = c.getContext('2d')!;
+    const img = x.createImageData(64, 64);
+    const sm = (t: number) => Math.min(1, Math.max(0, t)) ** 2 * (3 - 2 * Math.min(1, Math.max(0, t)));
+    for (let py = 0; py < 64; py++)
+      for (let px = 0; px < 64; px++) {
+        const a = sm(Math.min(px, 63 - px) / 18) * sm(Math.min(py, 63 - py) / 14);
+        const o = (py * 64 + px) * 4;
+        img.data[o] = img.data[o + 1] = img.data[o + 2] = 255;
+        img.data[o + 3] = Math.round(a * 255);
+      }
+    x.putImageData(img, 0, 0);
+    return new CanvasTexture(c);
+  }, []);
+  const mat = useMemo(() => new MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide }), [tex]);
+  useEffect(() => {
+    mat.color.set(PHASE_COLOR[phase]);
+    mat.opacity = phase === 'neutro' ? 0.35 : 0.45 + 0.55 * Math.min(1, Math.abs(value) / 2.5);
+  }, [mat, phase, value]);
+  return (
+    <>
+      <mesh geometry={geo} material={mat} renderOrder={2} />
+      <Html position={latLonToVec3(0, -145, 1.012)} occlude={[earth as React.RefObject<Object3D>]} zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
+        <div className="enso-tag" style={{ borderColor: PHASE_COLOR[phase] }}>
+          Niño 3.4 · {PHASE_LABEL[phase]} {label} {value > 0 ? '+' : ''}
+          {value.toFixed(1)} °C
+        </div>
+      </Html>
+    </>
+  );
+}
+
+export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selected, focus, zoom, layers, enso, indexLabel, onSelect }: GlobeProps) {
   const earthRef = useRef<Mesh>(null);
   const initial = useMemo(() => latLonToVec3(focus.lat, focus.lon, focus.distance).toArray(), []); // eslint-disable-line react-hooks/exhaustive-deps
   const volumetric = layers.depthScale > 0;
@@ -509,6 +578,7 @@ export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selec
       />
       <Headlight />
       {layers.atmosphere && <Atmosphere volumetric={volumetric} />}
+      {layers.enso && enso !== null && <EnsoOverlay value={enso} label={indexLabel} earth={earthRef} />}
       <PlateLines ring={layers.ring} plates={layers.plates} />
       <Quakes quakes={quakes} capacity={capacity} refTime={refTime} windowMs={windowMs} depthScale={layers.depthScale} />
       <Pulses quakes={quakes} depthScale={layers.depthScale} />

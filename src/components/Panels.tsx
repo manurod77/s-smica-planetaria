@@ -110,6 +110,8 @@ export interface Layers {
   autoRotate: boolean;
   plates: boolean;
   ring: boolean;
+  /** región Niño 3.4 coloreada por la fase ENSO */
+  enso: boolean;
   /** exageración vertical de profundidad; 0 = apagado */
   depthScale: number;
 }
@@ -342,6 +344,10 @@ export function LeftPanel({
         <label className="check">
           <input type="checkbox" checked={layers.ring} onChange={(e) => lay('ring', e.target.checked)} />
           <span>Cinturón de Fuego</span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={layers.enso} onChange={(e) => lay('enso', e.target.checked)} />
+          <span>El Niño (región Niño 3.4)</span>
         </label>
         <label className="check">
           <input type="checkbox" checked={layers.depthScale > 0} onChange={(e) => lay('depthScale', e.target.checked ? 2 : 0)} />
