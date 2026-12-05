@@ -8,6 +8,8 @@ import { formatLat, formatLon } from '../lib/geo';
 import { REGIONS } from '../lib/regions';
 import { HAZARD_LABEL, type HazardType } from '../lib/hazards';
 import type { MysteryKind } from '../data/mysteries';
+import { ENFEN } from '../data/enfen';
+import type { Nino12Row } from '../lib/nino12';
 
 /* ───────────────────────── Barra superior ───────────────────────── */
 
@@ -115,6 +117,8 @@ export interface Layers {
   ring: boolean;
   /** región Niño 3.4 coloreada por la fase ENSO */
   enso: boolean;
+  /** región Niño 1+2 frente a Perú */
+  nino12: boolean;
   /** mapa de calor de la anomalía de temperatura del mar */
   sst: boolean;
   /** marcadores de cámaras públicas en vivo */
@@ -186,6 +190,7 @@ export function LeftPanel({
   hazardInfo,
   crisisInfo,
   mysteryCounts,
+  nino12Rows,
   onClose,
 }: {
   open: boolean;
@@ -202,6 +207,7 @@ export function LeftPanel({
   analysis: Analysis;
   setAnalysis: (a: Analysis) => void;
   mysteryCounts: Record<MysteryKind, number>;
+  nino12Rows: Nino12Row[] | null;
   crisisInfo: { outbreakStatus: 'idle' | 'loading' | 'ok' | 'error'; outbreakCount: number; nuclearCount: number };
   hazardInfo: { status: 'idle' | 'loading' | 'ok' | 'error'; counts: Record<HazardType, number> };
   onClose: () => void;
@@ -379,6 +385,31 @@ export function LeftPanel({
           <input type="checkbox" checked={layers.enso} onChange={(e) => lay('enso', e.target.checked)} />
           <span>Recuadro Niño 3.4</span>
         </label>
+        <label className="check">
+          <input type="checkbox" checked={layers.nino12} onChange={(e) => lay('nino12', e.target.checked)} />
+          <span>El Niño Costero (región Niño 1+2, Perú)</span>
+        </label>
+        {layers.nino12 && (
+          <div className="hint">
+            <strong>{ENFEN.estado}</strong> · {ENFEN.comunicado} ({ENFEN.fecha}). {ENFEN.resumen}
+            {nino12Rows && nino12Rows.length > 0 && (() => {
+              const r = nino12Rows[nino12Rows.length - 1];
+              return (
+                <>
+                  <br />
+                  Niño 1+2, {String(r.month).padStart(2, '0')}/{r.year}: {r.sst.toFixed(1)} °C, anomalía {r.anom > 0 ? '+' : ''}
+                  {r.anom.toFixed(2)} °C (NOAA).
+                </>
+              );
+            })()}
+            <br />
+            <a href={ENFEN.noticiaUrl} target="_blank" rel="noreferrer">Comunicado (El Peruano)</a> ·{' '}
+            <a href={ENFEN.coleccionUrl} target="_blank" rel="noreferrer">Todos los comunicados</a> ·{' '}
+            <a href={ENFEN.avisosUrl} target="_blank" rel="noreferrer">Avisos SENAMHI</a>
+            <br />
+            Las inundaciones locales (p. ej. Piura) aún no se mapean: INDECI las publica como reportes, sin datos abiertos verificados.
+          </div>
+        )}
         <label className="check">
           <input type="checkbox" checked={layers.tc} onChange={(e) => lay('tc', e.target.checked)} />
           <span>{HAZARD_LABEL.TC}s <small className="muted">({hazardInfo.counts.TC})</small></span>

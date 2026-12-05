@@ -12,6 +12,7 @@ import { SST_GRADIENT, SST_RANGE, SST_SOURCE, sstMonthFor } from './lib/sst';
 import { CAMERAS, type LiveCamera } from './data/cameras';
 import { CameraViewer, CamerasSection } from './components/Cameras';
 import { HazardCard } from './components/HazardCard';
+import { fetchNino12, type Nino12Row } from './lib/nino12';
 import { PointCard } from './components/PointCard';
 import { KIND_COLOR, KIND_LABEL, MYSTERIES, VERDICT_LABEL, type MysteryKind } from './data/mysteries';
 import { fetchOutbreaks, NUCLEAR_LABEL, NUCLEAR_PLANTS, NUCLEAR_SOURCE, OUTBREAK_SOURCE, type Outbreak } from './lib/crisis';
@@ -111,6 +112,7 @@ export function App() {
     cameras: true,
     outbreaks: true,
     nuclear: false,
+    nino12: true,
     cryptid: false,
     oopart: false,
     place: false,
@@ -440,6 +442,13 @@ export function App() {
       })
       .catch(() => setOutbreakStatus('error'));
   }, [layers.outbreaks]);
+  const [nino12Rows, setNino12Rows] = useState<Nino12Row[] | null>(null);
+  const nino12Started = useRef(false);
+  useEffect(() => {
+    if (!layers.nino12 || nino12Started.current) return;
+    nino12Started.current = true;
+    fetchNino12().then(setNino12Rows).catch(() => setNino12Rows(null));
+  }, [layers.nino12]);
   const mysteryCounts = useMemo(() => {
     const c: Record<MysteryKind, number> = { cryptid: 0, oopart: 0, place: 0, energy: 0, cult: 0 };
     for (const m of MYSTERIES) c[m.kind]++;
@@ -667,6 +676,7 @@ export function App() {
         setAnalysis={setAnalysis}
         hazardInfo={{ status: hazardStatus, counts: hazardCounts }}
         mysteryCounts={mysteryCounts}
+        nino12Rows={nino12Rows}
         crisisInfo={{ outbreakStatus, outbreakCount: outbreaksAll.length, nuclearCount: NUCLEAR_PLANTS.length }}
         onClose={() => setLeftOpen(false)}
       />

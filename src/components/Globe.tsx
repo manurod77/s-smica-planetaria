@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Html, OrbitControls, Stars } from '@react-three/drei';
+import { Html, Line, OrbitControls, Stars } from '@react-three/drei';
 import {
   AdditiveBlending,
   BackSide,
@@ -48,6 +48,7 @@ export interface GlobeLayers {
   plates: boolean;
   ring: boolean;
   enso: boolean;
+  nino12: boolean;
   /** mapa de calor de la anomalía de temperatura del mar */
   sst: boolean;
   cameras: boolean;
@@ -706,6 +707,50 @@ function PointRing({ lat, lon, color }: { lat: number; lon: number; color: strin
   );
 }
 
+/** Región Niño 1+2 (0–10° S, 90–80° O), frente a Perú y Ecuador: zona de seguimiento del Niño Costero. */
+function Nino12Box({ earth }: { earth: React.RefObject<Mesh | null> }) {
+  const geo = useMemo(() => {
+    const pos: number[] = [];
+    const idx: number[] = [];
+    const n = 12;
+    for (let i = 0; i <= n; i++)
+      for (let j = 0; j <= n; j++) {
+        const v = new Vector3();
+        latLonToVec3(-(10 * i) / n, -90 + (10 * j) / n, 1.005, v);
+        pos.push(v.x, v.y, v.z);
+      }
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        const a = i * (n + 1) + j;
+        idx.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2);
+      }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    g.setIndex(idx);
+    return g;
+  }, []);
+  const edge = useMemo(() => {
+    const pts: Vector3[] = [];
+    const add = (la: number, lo: number) => pts.push(latLonToVec3(la, lo, 1.007));
+    for (let k = 0; k <= 10; k++) add(0, -90 + k);
+    for (let k = 0; k <= 10; k++) add(-k, -80);
+    for (let k = 0; k <= 10; k++) add(-10, -80 - k);
+    for (let k = 0; k <= 10; k++) add(-10 + k, -90);
+    return pts;
+  }, []);
+  return (
+    <>
+      <mesh geometry={geo} renderOrder={2}>
+        <meshBasicMaterial color="#ff5a36" transparent opacity={0.28} depthWrite={false} side={DoubleSide} toneMapped={false} />
+      </mesh>
+      <Line points={edge} color="#ff7a52" lineWidth={1.4} transparent opacity={0.9} />
+      <Html position={latLonToVec3(-5, -85, 1.02)} occlude={[earth as React.RefObject<Object3D>]} zIndexRange={[5, 0]}>
+        <div className="nino12-tag">Niño 1+2 · El Niño Costero</div>
+      </Html>
+    </>
+  );
+}
+
 function EnsoOverlay({ value, label, earth }: { value: number; label: string; earth: React.RefObject<Mesh | null> }) {
   const phase = phaseOfValue(value)!;
   const geo = useMemo(() => {
@@ -814,6 +859,7 @@ export function Globe({ clusterMarks, quakes, capacity, refTime, windowMs, selec
       {pointTarget && <PointRing lat={pointTarget.lat} lon={pointTarget.lon} color={pointTarget.color} />}
       {layers.cameras && <CameraPins cams={cams} activeId={camId} earth={earthRef} onPick={onCamera} />}
       {layers.sst && <SeaTemp month={sstMonth} />}
+      {layers.nino12 && <Nino12Box earth={earthRef} />}
       {layers.enso && enso !== null && <EnsoOverlay value={enso} label={indexLabel} earth={earthRef} />}
       <PlateLines ring={layers.ring} plates={layers.plates} />
       {seismic && <Quakes quakes={quakes} capacity={capacity} refTime={refTime} windowMs={windowMs} depthScale={layers.depthScale} />}
